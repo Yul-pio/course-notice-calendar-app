@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <meta name="description" content="把课程通知里的作业、考试和截止日期整理成日历文件。纯浏览器处理，不上传内容。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>课历 - 课程通知转日历</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
+      <span class="privacy"><span class="privacy-dot"></span>内容仅在本机处理</span>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div class="eyebrow">给忙碌的大学生</div>
+      <h1 id="page-title">别再错过课程截止日期</h1>
+      <p>粘贴课程通知，确认提取的事项，然后导入手机或电脑日历。</p>
+    </section>
+
+    <section class="workspace" aria-label="课程通知转换器">
+      <div class="panel input-panel">
+        <div class="panel-heading">
+          <div><span class="step">01</span><h2>粘贴课程通知</h2></div>
+          <button class="text-button" id="sample-button" type="button">试试示例</button>
+        </div>
+        <label class="sr-only" for="notice-input">课程通知文字</label>
+        <textarea id="notice-input" placeholder="例如：\n6月12日 23:59 前提交实验报告\n下周五下午2点：英语口语测验\n明天 9:00 交小组作业" spellcheck="false"></textarea>
+        <div class="input-footer">
+          <span>一行写一件事，日期和事项放在同一行，识别更准确。</span>
+          <button class="primary-button" id="parse-button" type="button">提取事项 <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+
+      <div class="panel result-panel" id="result-panel" hidden>
+        <div class="panel-heading result-heading">
+          <div><span class="step">02</span><h2>检查并确认</h2></div>
+          <span class="count" id="event-count">0 项</span>
+        </div>
+        <p class="hint">提取结果可能不准确，请核对日期和事项。没有时间的事项会作为全天事件。</p>
+        <div class="events" id="events"></div>
+        <div class="unmatched" id="unmatched" hidden>
+          <strong>这些行没识别出日期</strong>
+          <ul id="unmatched-list"></ul>
+        </div>
+        <div class="result-footer">
+          <button class="secondary-button" id="add-button" type="button">＋ 手动添加</button>
+          <button class="primary-button" id="download-button" type="button">下载日历文件 <span aria-hidden="true">↓</span></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <span class="lock-icon" aria-hidden="true">◈</span>
+      <span>隐私优先：文字不会上传或保存。当前支持常见中文日期、星期和时间格式。</span>
+    </footer>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>
