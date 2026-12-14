@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <meta name="description" content="把作业说明整理成可勾选的交付清单，减少漏交和漏要求。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>作业检查器 - 课历</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assignment.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="返回课历首页"><span class="brand-mark">课</span><span>课历</span></a>
+      <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+      <span class="privacy"><span class="privacy-dot"></span>内容仅在本机处理</span>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div class="eyebrow">实验版 · 作业交付清单</div>
+      <h1 id="page-title">别因为漏一项白丢分</h1>
+      <p>贴上作业说明，先把要交的东西和格式要求列成清单。</p>
+    </section>
+
+    <section class="workspace" aria-label="作业说明检查器">
+      <div class="panel input-panel">
+        <div class="panel-heading">
+          <div><span class="step">01</span><h2>粘贴老师的作业要求</h2></div>
+          <button class="text-button" id="sample-button" type="button">填入示例</button>
+        </div>
+        <label class="sr-only" for="assignment-input">作业说明文字</label>
+        <textarea id="assignment-input" placeholder="粘贴作业通知、评分要求或提交规范……" spellcheck="false"></textarea>
+        <div class="input-footer">
+          <span>会保留原文并整理成待核对清单，不会替你写作业。</span>
+          <button class="primary-button" id="build-button" type="button">生成检查清单 <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+
+      <div class="panel checklist-panel" id="checklist-panel" hidden>
+        <div class="panel-heading result-heading">
+          <div><span class="step">02</span><h2>逐项核对</h2></div>
+          <span class="count" id="progress-count">0 / 0 项完成</span>
+        </div>
+        <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
+        <p class="hint">这是规则整理的草稿，不是 AI 语义审查。请对照老师原文确认每一项，尤其是模糊或有歧义的要求。</p>
+        <div class="checklist" id="checklist"></div>
+        <div class="manual-add">
+          <label class="sr-only" for="manual-item">补充检查事项</label>
+          <input id="manual-item" type="text" maxlength="180" placeholder="补充一项容易忘的要求">
+          <button class="secondary-button" id="add-item-button" type="button">添加</button>
+        </div>
+        <div class="result-footer">
+          <button class="secondary-button" id="copy-button" type="button">复制未完成清单</button>
+          <button class="primary-button" id="reset-button" type="button">重新整理</button>
+        </div>
+        <p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <span class="lock-icon" aria-hidden="true">◈</span>
+      <span>不上传、不保存作业内容。检查清单只在当前页面临时生成。</span>
+    </footer>
+  </main>
+  <script src="assignment.js" defer></script>
+</body>
+</html>
