@@ -17,6 +17,9 @@ button, textarea, input { font: inherit; }
 button { cursor: pointer; }
 .shell { width: min(940px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0 42px; }
 .topbar { display: flex; justify-content: space-between; align-items: center; }
+.nav-links { display: flex; align-items: center; gap: 16px; }
+.nav-link { color: var(--blue); text-decoration: none; font-size: 13px; font-weight: 600; }
+.nav-link:hover { color: var(--blue-dark); }
 .brand { display: inline-flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 17px; letter-spacing: -.3px; }
 .brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: white; background: var(--blue); font-size: 16px; box-shadow: 0 4px 10px #4265e833; }
 .privacy { color: #647286; font-size: 12px; display: inline-flex; align-items: center; gap: 7px; }
@@ -62,6 +65,9 @@ textarea::placeholder { color: #a4adba; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 650px) {
   .shell { width: min(100% - 24px, 540px); padding-top: 18px; }
+  .topbar { flex-wrap: wrap; gap: 10px; }
+  .nav-links { order: 3; width: 100%; justify-content: center; gap: 20px; }
+  .privacy { margin-left: auto; }
   .intro { padding: 46px 8px 28px; }
   .intro p { font-size: 13px; line-height: 1.7; }
   .panel { padding: 17px 14px; border-radius: 13px; }

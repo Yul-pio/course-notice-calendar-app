@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <meta name="description" content="在浏览器本地识别课表截图，校对课程后导出日历。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>截图导入课表 - 课历</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="timetable.css">
+</head>
+<body>
+  <main class="shell timetable-page">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
+      <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+      <span class="privacy"><span class="privacy-dot"></span>图片仅在本机识别</span>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div class="eyebrow">课表导入实验版</div>
+      <h1 id="page-title">把课表截图变成日历</h1>
+      <p>上传教务系统课表截图，检查识别出的课程，再导入手机或电脑日历。</p>
+    </section>
+
+    <section class="workspace" aria-label="课表截图导入工具">
+      <div class="panel">
+        <div class="panel-heading">
+          <div><span class="step">01</span><h2>选择课表截图</h2></div>
+        </div>
+        <label class="upload-box" for="timetable-image">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <strong>点击选择课表图片</strong>
+          <span>支持 PNG、JPG、WebP，建议包含星期标题和完整课程表格</span>
+          <input id="timetable-image" type="file" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <div class="image-preview" id="image-preview" hidden>
+          <img id="preview-image" alt="已选择的课表截图预览">
+          <div>
+            <strong id="image-name"></strong>
+            <span id="image-size"></span>
+            <button class="text-button" id="remove-image" type="button">移除图片</button>
+          </div>
+        </div>
+        <p class="privacy-note">图片不会上传或保存。OCR 组件和中英文模型随网页提供，图片识别在本机完成。</p>
+        <div class="timetable-actions">
+          <span class="progress-label" id="ocr-status" role="status" aria-live="polite">等待选择图片</span>
+          <button class="primary-button" id="recognize-button" type="button" disabled>识别课表 <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+
+      <div class="panel settings-panel">
+        <div class="panel-heading">
+          <div><span class="step">02</span><h2>设置学期和上课时间</h2></div>
+        </div>
+        <div class="setting-grid">
+          <label class="setting-field">
+            <span>第 1 周周一日期</span>
+            <input id="term-start" type="date">
+            <small>按教务系统显示的学期周次填写，日期必须是周一。</small>
+          </label>
+          <label class="setting-field period-field">
+            <span>每节课的起止时间</span>
+            <textarea id="period-times" rows="5" spellcheck="false" placeholder="每行一节，例如：&#10;1=08:00-08:45&#10;2=08:55-09:40&#10;3=10:00-10:45"></textarea>
+            <small>请按本校作息填写。截图里的“01-02节”会用第 1 节开始、第 2 节结束的时间。</small>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel timetable-results" id="course-panel" hidden>
+        <div class="panel-heading">
+          <div><span class="step">03</span><h2>核对识别结果</h2></div>
+          <span class="count" id="course-count">0 门课程</span>
+        </div>
+        <p class="hint timetable-hint">识别可能出错，尤其是课程名、单双周和节次。显示“待确认课程”代表名称未能可靠识别；请逐项对照截图后再导出。</p>
+        <div class="course-list" id="course-list"></div>
+        <details class="ocr-details">
+          <summary>查看 OCR 原文</summary>
+          <pre id="ocr-text"></pre>
+        </details>
+        <div class="result-footer">
+          <button class="secondary-button" id="add-course" type="button">＋ 手动添加课程</button>
+          <button class="primary-button" id="download-timetable" type="button" disabled>下载日历文件 <span aria-hidden="true">↓</span></button>
+        </div>
+        <p class="export-note">导出前需填写周一日期和每个课程使用到的节次时间；周次支持 1-8,10-14、单周和双周格式。</p>
+      </div>
+      <div class="error-box" id="timetable-error" role="alert" hidden></div>
+    </section>
+
+    <footer class="footnote">
+      <span class="lock-icon" aria-hidden="true">◈</span>
+      <span>实验版：仅支持清晰、带星期标题的课表截图。OCR 结果必须人工核对；暂不保证适配所有学校的版式。</span>
+    </footer>
+  </main>
+  <script src="timetable.js" defer></script>
+</body>
+</html>
