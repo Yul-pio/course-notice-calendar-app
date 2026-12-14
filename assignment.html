@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="把作业说明整理成可勾选的交付清单，减少漏交和漏要求。">
+  <meta name="description" content="本地提取 PDF 和 Word 作业要求与文件内容，整理清单并核对格式和字数。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>作业检查器 - 课历</title>
   <link rel="stylesheet" href="styles.css">
@@ -21,31 +21,56 @@
     <section class="intro" aria-labelledby="page-title">
       <div class="eyebrow">实验版 · 作业交付清单</div>
       <h1 id="page-title">别因为漏一项白丢分</h1>
-      <p>贴上作业说明，先把要交的东西和格式要求列成清单。</p>
+      <p>上传老师要求和待交文件，先检查清单、格式、字数和可检索内容。</p>
     </section>
 
-    <section class="workspace" aria-label="作业说明检查器">
+    <section class="workspace" aria-label="作业文件检查器">
       <div class="panel input-panel">
         <div class="panel-heading">
-          <div><span class="step">01</span><h2>粘贴老师的作业要求</h2></div>
+          <div><span class="step">01</span><h2>提供老师的作业要求</h2></div>
           <button class="text-button" id="sample-button" type="button">填入示例</button>
         </div>
         <label class="sr-only" for="assignment-input">作业说明文字</label>
         <textarea id="assignment-input" placeholder="粘贴作业通知、评分要求或提交规范……" spellcheck="false"></textarea>
+        <div class="file-actions">
+          <input class="file-input" id="requirement-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <button class="secondary-button" id="requirement-file-button" type="button">或选一份 PDF / Word 要求文件</button>
+          <span class="file-selection" id="requirement-file-name">尚未选择文件</span>
+        </div>
         <div class="input-footer">
-          <span>会保留原文并整理成待核对清单，不会替你写作业。</span>
-          <button class="primary-button" id="build-button" type="button">生成检查清单 <span aria-hidden="true">→</span></button>
+          <span>要求文字与文件内容只在当前浏览器处理，不会上传。</span>
+        </div>
+      </div>
+
+      <div class="panel upload-panel">
+        <div class="panel-heading">
+          <div><span class="step">02</span><h2>选择准备提交的文件</h2></div>
+          <span class="count">PDF / DOCX</span>
+        </div>
+        <div class="file-actions">
+          <input class="file-input" id="submission-files" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple>
+          <button class="secondary-button" id="files-button" type="button">选择多个文件</button>
+          <input class="file-input" id="submission-folder" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple webkitdirectory directory>
+          <button class="secondary-button" id="folder-button" type="button">选择整个文件夹</button>
+          <button class="text-button" id="clear-files-button" type="button" hidden>清空选择</button>
+        </div>
+        <p class="hint" id="submission-file-summary">也可以只粘贴作业要求生成清单。文件夹内只读取 PDF 和 DOCX。</p>
+        <ul class="selected-files" id="selected-files" hidden></ul>
+        <div class="analyze-action">
+          <button class="primary-button" id="analyze-button" type="button">本地分析文件 <span aria-hidden="true">→</span></button>
+          <span class="analysis-status" id="analysis-status" role="status" aria-live="polite"></span>
         </div>
       </div>
 
       <div class="panel checklist-panel" id="checklist-panel" hidden>
         <div class="panel-heading result-heading">
-          <div><span class="step">02</span><h2>逐项核对</h2></div>
+          <div><span class="step">03</span><h2>作业要求检查</h2></div>
           <span class="count" id="progress-count">0 / 0 项完成</span>
         </div>
         <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
-        <p class="hint">这是规则整理的草稿，不是 AI 语义审查。请对照老师原文确认每一项，尤其是模糊或有歧义的要求。</p>
+        <p class="hint">自动对照仅检查明确的格式、字数和原文关键词；未提示不代表一定缺漏，请逐项人工确认。</p>
         <div class="checklist" id="checklist"></div>
+        <div class="document-results" id="document-results" hidden></div>
         <div class="manual-add">
           <label class="sr-only" for="manual-item">补充检查事项</label>
           <input id="manual-item" type="text" maxlength="180" placeholder="补充一项容易忘的要求">
@@ -61,9 +86,9 @@
 
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
-      <span>不上传、不保存作业内容。检查清单只在当前页面临时生成。</span>
+      <span>使用 PDF.js 本地读取 PDF，DOCX 在浏览器中解压；不上传、不保存文件。扫描版 PDF 暂不支持 OCR。</span>
     </footer>
   </main>
-  <script src="assignment.js" defer></script>
+  <script type="module" src="assignment.js"></script>
 </body>
 </html>

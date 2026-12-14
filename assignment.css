@@ -6,6 +6,37 @@
 }
 .nav-link:hover { color: var(--blue-dark); }
 .checklist-panel[hidden] { display: none; }
+.file-input { display: none; }
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.file-actions .secondary-button { min-height: 38px; }
+.file-selection, .analysis-status {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.upload-panel .hint { margin: 11px 0 0; }
+.selected-files {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #647286;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.analyze-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 15px;
+}
+.analysis-status:empty { display: none; }
 .progress-track {
   height: 6px;
   margin: 14px 0 15px 38px;
@@ -64,6 +95,41 @@
   font-size: 11px;
 }
 .item-delete:hover { color: #d34e5b; }
+.match-note {
+  grid-column: 2 / 4;
+  color: #7b8797;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.match-note.is-warning { color: #9a6b24; }
+.document-results {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.document-results[hidden] { display: none; }
+.document-results h3 { margin: 0; font-size: 13px; }
+.document-card {
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fcfdff;
+}
+.document-card strong { display: block; font-size: 12px; overflow-wrap: anywhere; }
+.document-meta { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.document-preview {
+  max-height: 160px;
+  margin: 8px 0 0;
+  overflow: auto;
+  color: #667386;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.document-error { color: #b64550; }
 .manual-add { display: flex; gap: 8px; margin-top: 13px; }
 .manual-add input {
   flex: 1;
@@ -84,7 +150,10 @@
   .topbar .privacy { margin-left: auto; }
   .nav-link { order: 3; width: 100%; }
   .progress-track { margin-left: 0; }
+  .analyze-action { align-items: flex-start; flex-direction: column; }
+  .analyze-action .primary-button { width: 100%; }
   .check-item { grid-template-columns: 20px 1fr; }
   .check-tag { grid-column: 2; justify-self: start; }
+  .match-note { grid-column: 2; }
   .item-delete { grid-column: 2; grid-row: auto; justify-self: end; margin-top: -26px; }
 }
