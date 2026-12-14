@@ -10,6 +10,10 @@ const progressFill = document.querySelector('#progress-fill');
 const copyStatus = document.querySelector('#copy-status');
 const analysisStatus = document.querySelector('#analysis-status');
 const documentResults = document.querySelector('#document-results');
+const summaryTotal = document.querySelector('#summary-total');
+const summaryMatched = document.querySelector('#summary-matched');
+const summaryAttention = document.querySelector('#summary-attention');
+const summaryManual = document.querySelector('#summary-manual');
 const selectedFilesList = document.querySelector('#selected-files');
 const selectedFilesSummary = document.querySelector('#submission-file-summary');
 const requirementFileInput = document.querySelector('#requirement-file');
@@ -34,17 +38,18 @@ const sampleAssignment = `实验报告需在6月18日23:59前提交到学习通�
 const labels = [
   { name: '时间要求', pattern: /截止|截至|最晚|之前|前提交|前完成|于.{0,12}(提交|上传|交)|\d{1,2}月\d{1,2}日|20\d{2}[-./年]/ },
   { name: '评分重点', pattern: /评分|分值|占\s*\d+%|占比|评分标准|评价标准|考察重点|评分重点/ },
-  { name: '格式要求', pattern: /格式|字数|不少于|不超过|页数|字体|行距|命名|pdf|word|docx|pptx|xlsx|a4|参考文献|引用/i },
+  { name: '格式要求', pattern: /格式|字数|不少于|不超过|页数|字体|行距|文件名|命名|pdf|word|docx|pptx|xlsx|a4|参考文献|引用/i },
   { name: '提交材料', pattern: /提交|上传|交作业|附件|需交|需提交|需上传|报告|论文|截图|原始数据|源代码|源码|视频|演示文稿/ }
 ];
 
-function categoryFor(text) {
-  return labels.find((label) => label.pattern.test(text))?.name ?? '其他要求';
+function categoriesFor(text) {
+  const found = labels.filter((label) => label.pattern.test(text)).map((label) => label.name);
+  return found.length ? found : ['其他要求'];
 }
 
 function splitRequirements(text) {
   return text
-    .split(/\n+|(?<=[。！？；;])\s*/)
+    .split(/\n+|(?<=[。！？；;])\s*|(?<=[，,])(?=(?:必须|需|应|不|至少|最多|不少于|不超过|PDF|Word|文件名|命名|提交|上传|截止|格式|评分|字数))/i)
     .map((part) => part.replace(/^\s*(?:[-*•·]|\d+[.)、])\s*/, '').trim())
     .filter(Boolean);
 }
@@ -197,6 +202,7 @@ function analyzeRequirement(text, documents) {
   const pdfRequired = /\.pdf\b|pdf格式|pdf文件/i.test(text);
   const docxRequired = /\.docx\b|word格式|word文档/i.test(text);
   const checks = [];
+  const addCheck = (status, message) => checks.push({ status, message });
 
   if (pdfRequired || docxRequired) {
     const expected = [
@@ -204,12 +210,14 @@ function analyzeRequirement(text, documents) {
       ...(docxRequired ? ['DOCX'] : [])
     ];
     const found = expected.filter((format) => names.some((name) => name.endsWith(`.${format.toLowerCase()}`)));
-    checks.push({
-      message: found.length === expected.length
-        ? `已选择要求格式：${found.join('、')}。仍请确认老师要求的具体文件。`
-        : `未找到要求格式：${expected.filter((format) => !found.includes(format)).join('、')}；可能漏选或格式不符。`,
-      warning: found.length !== expected.length
-    });
+    if (!usable.length) {
+      addCheck('manual', `要求格式为 ${expected.join('、')}，但还没有读取提交文件。`);
+    } else if (found.length === expected.length) {
+      const evidence = usable.filter((document) => expected.some((format) => document.name.toLowerCase().endsWith(`.${format.toLowerCase()}`))).map((document) => document.name);
+      addCheck('matched', `格式线索：找到 ${found.join('、')} 文件（${evidence.join('、')}）。`);
+    } else {
+      addCheck('attention', `格式线索：未找到 ${expected.filter((format) => !found.includes(format)).join('、')} 文件，可能漏选或格式不符。`);
+    }
   }
 
   const minWords = text.match(/(?:不少于|至少|不低于)\s*(\d{2,6})\s*字/) ?? text.match(/(\d{2,6})\s*字以上/);
@@ -217,45 +225,70 @@ function analyzeRequirement(text, documents) {
   if (minWords || maxWords) {
     const count = combinedText.replace(/\s/g, '').length;
     if (!usable.length) {
-      checks.push({ message: '没有可读取的正文，无法估算字数。', warning: true });
+      addCheck('manual', '还没有可读取的正文，无法估算字数。');
     } else if (minWords && count < Number(minWords[1])) {
-      checks.push({ message: `提取正文约 ${count} 字，低于要求的 ${minWords[1]} 字；请确认文档是否完整。`, warning: true });
+      addCheck('attention', `已读文件合计约 ${count} 字，低于 ${minWords[1]} 字；请确认是否漏选文件。`);
     } else if (maxWords && count > Number(maxWords[1])) {
-      checks.push({ message: `提取正文约 ${count} 字，超过要求的 ${maxWords[1]} 字；请确认统计口径。`, warning: true });
+      addCheck('attention', `已读文件合计约 ${count} 字，超过 ${maxWords[1]} 字；请确认统计口径。`);
     } else {
-      checks.push({ message: `提取正文约 ${count} 字，满足字数范围线索；统计可能包含标题等内容。`, warning: false });
+      addCheck('matched', `已读文件合计约 ${count} 字，符合字数线索；统计可能包含标题等内容。`);
     }
   }
 
   const includes = text.match(/(?:包含|包括|需有|必须有|应有|需包含|应包含)\s*([^。；;\n]+)/);
   if (includes) {
-    const terms = includes[1].split(/[、，,和及与]/).map((term) => normalizedText(term).replace(/[：:。.!！?？]/g, '')).filter((term) => term.length >= 2);
+    const terms = includes[1]
+      .split(/[、，,]/)
+      .flatMap((part) => part.split(/以及|和|及|与/))
+      .map((term) => normalizedText(term).replace(/[：:。.!！?？]/g, ''))
+      .filter((term) => term.length >= 2);
     if (terms.length) {
       if (!usable.length) {
-        checks.push({ message: '没有可读取的正文，无法核对要求中列出的内容。', warning: true });
+        addCheck('manual', `要求包含 ${terms.join('、')}，但还没有可读取的正文。`);
       } else {
         const missing = terms.filter((term) => !normalizedBody.includes(term));
-        checks.push({
-          message: missing.length
-            ? `正文未检索到这些原词：${missing.join('、')}；可能是措辞不同，请人工确认。`
-            : `正文中检索到了 ${terms.length} 项对应原词；这不代表内容质量合格。`,
-          warning: missing.length > 0
-        });
+        const found = terms.filter((term) => !missing.includes(term));
+        const evidence = found.slice(0, 3).map((term) => {
+          const source = usable.find((document) => normalizedText(document.text).includes(term));
+          if (!source) return '';
+          const index = source.text.toLowerCase().indexOf(term.toLowerCase());
+          const excerpt = index < 0
+            ? '找到原词（可能因换行无法显示片段）'
+            : `“${source.text.slice(Math.max(0, index - 24), index + term.length + 36).replace(/\s+/g, ' ')}”`;
+          return `${term} → ${source.name} ${excerpt}`;
+        }).filter(Boolean);
+        const message = [
+          found.length ? `找到原词：${found.join('、')}` : '',
+          missing.length ? `未找到：${missing.join('、')}（可能是措辞不同）` : '',
+          evidence.length ? `证据：${evidence.join('；')}` : ''
+        ].filter(Boolean).join('。');
+        addCheck(missing.length ? 'attention' : 'matched', `${message}。`);
       }
     }
   }
 
-  if (/文件名|命名/.test(text)) checks.push({ message: '请人工核对文件名模板。', warning: true });
+  if (/文件名|命名/.test(text)) {
+    const fileNames = usable.map((document) => document.name);
+    addCheck('manual', fileNames.length
+      ? `请人工核对文件名模板。已读取：${fileNames.join('、')}。`
+      : '请人工核对文件名模板。');
+  }
   if (/截止|截至|最晚|之前|前提交|前完成|提交时间/.test(text)) {
-    checks.push({ message: '截止时间无法从文件正文验证，请人工确认。', warning: true });
+    addCheck('manual', '截止时间无法从提交文件验证，请对照原通知确认。');
   }
-  if (/评分|分值|占比|评分标准|评价标准/.test(text)) {
-    checks.push({ message: '评分质量无法自动判断，请人工对照评分标准。', warning: true });
+  if (/评分|分值|占比|占\s*\d+%|评分标准|评价标准/.test(text)) {
+    addCheck('manual', '评分质量无法自动判断，请逐条对照评分标准。');
   }
-  if (!checks.length) checks.push({ message: '当前规则无法可靠判断，请人工核对。', warning: true });
+  if (/原始数据|截图|附件|源代码|源码|演示文稿|视频|电子表格/.test(text)) {
+    addCheck('manual', '请逐个核对附件或截图；当前版本只读取 PDF / DOCX 正文，不能确认嵌入图片或独立附件是否齐全。');
+  }
+  if (!checks.length) addCheck('manual', '当前规则无法可靠判断，请人工核对。');
+  const status = checks.some((check) => check.status === 'attention')
+    ? 'attention'
+    : checks.some((check) => check.status === 'manual') ? 'manual' : 'matched';
   return {
-    message: checks.map((check) => check.message).join(' '),
-    warning: checks.some((check) => check.warning)
+    status,
+    message: checks.map((check) => check.message).join(' ')
   };
 }
 
@@ -278,14 +311,28 @@ function renderChecklist() {
     label.htmlFor = checkbox.id;
     label.textContent = item.text;
 
-    const tag = document.createElement('span');
-    tag.className = `check-tag${item.category === '时间要求' ? ' is-key' : ''}`;
-    tag.textContent = item.category;
-    row.append(checkbox, label, tag);
+    const meta = document.createElement('div');
+    meta.className = 'check-meta';
+    const tags = document.createElement('div');
+    tags.className = 'check-tags';
+    item.categories.forEach((category) => {
+      const tag = document.createElement('span');
+      tag.className = `check-tag${category === '时间要求' ? ' is-key' : ''}`;
+      tag.textContent = category;
+      tags.append(tag);
+    });
+    meta.append(tags);
+    if (item.status) {
+      const status = document.createElement('span');
+      status.className = `match-status is-${item.status}`;
+      status.textContent = { matched: '找到线索', attention: '需留意', manual: '人工确认' }[item.status];
+      meta.append(status);
+    }
+    row.append(checkbox, label, meta);
 
     if (item.analysis) {
       const note = document.createElement('small');
-      note.className = `match-note${item.warning ? ' is-warning' : ''}`;
+      note.className = `match-note${item.status === 'attention' ? ' is-warning' : ''}`;
       note.textContent = item.analysis;
       row.append(note);
     }
@@ -306,6 +353,10 @@ function renderChecklist() {
   const done = items.filter((item) => item.done).length;
   progressCount.textContent = `${done} / ${items.length} 项完成`;
   progressFill.style.width = items.length ? `${(done / items.length) * 100}%` : '0%';
+  summaryTotal.textContent = items.length;
+  summaryMatched.textContent = items.filter((item) => item.status === 'matched').length;
+  summaryAttention.textContent = items.filter((item) => item.status === 'attention').length;
+  summaryManual.textContent = items.filter((item) => !item.status || item.status === 'manual').length;
 }
 
 function renderSelectedFiles() {
@@ -403,14 +454,14 @@ async function analyzeFiles() {
     const requirements = splitRequirements(assignmentInput.value);
     const usable = extractedDocuments.filter((document) => !document.error);
     items = requirements.map((text) => {
-      const category = categoryFor(text);
-      const comparison = usable.length ? analyzeRequirement(text, usable) : null;
+      const categories = categoriesFor(text);
+      const comparison = analyzeRequirement(text, extractedDocuments);
       return {
         text,
-        category,
+        categories,
         done: false,
+        status: comparison.status,
         analysis: comparison?.message,
-        warning: comparison?.warning
       };
     });
     renderChecklist();
@@ -480,7 +531,7 @@ function addItem() {
     field.focus();
     return;
   }
-  items.push({ text, category: categoryFor(text), done: false });
+  items.push({ text, categories: categoriesFor(text), done: false, status: 'manual' });
   field.value = '';
   renderChecklist();
   field.focus();

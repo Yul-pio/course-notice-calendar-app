@@ -54,7 +54,7 @@
           <button class="secondary-button" id="folder-button" type="button">选择整个文件夹</button>
           <button class="text-button" id="clear-files-button" type="button" hidden>清空选择</button>
         </div>
-        <p class="hint" id="submission-file-summary">也可以只粘贴作业要求生成清单。文件夹内只读取 PDF 和 DOCX。</p>
+        <p class="hint" id="submission-file-summary">也可以只粘贴作业要求生成清单。文件夹内只读取 PDF 和 DOCX；请不要把老师的要求文件放进提交文件夹。</p>
         <ul class="selected-files" id="selected-files" hidden></ul>
         <div class="analyze-action">
           <button class="primary-button" id="analyze-button" type="button">本地分析文件 <span aria-hidden="true">→</span></button>
@@ -67,8 +67,14 @@
           <div><span class="step">03</span><h2>作业要求检查</h2></div>
           <span class="count" id="progress-count">0 / 0 项完成</span>
         </div>
+        <div class="analysis-summary" id="analysis-summary">
+          <div class="summary-card"><span>要求条目</span><strong id="summary-total">0</strong></div>
+          <div class="summary-card is-match"><span>匹配线索</span><strong id="summary-matched">0</strong></div>
+          <div class="summary-card is-warning"><span>需留意</span><strong id="summary-attention">0</strong></div>
+          <div class="summary-card is-manual"><span>人工确认</span><strong id="summary-manual">0</strong></div>
+        </div>
         <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
-        <p class="hint">自动对照仅检查明确的格式、字数和原文关键词；未提示不代表一定缺漏，请逐项人工确认。</p>
+        <p class="hint">“匹配线索”只表示找到可见证据；“需留意”可能是漏项，也可能是措辞不同；“人工确认”表示本地规则判断不了。</p>
         <div class="checklist" id="checklist"></div>
         <div class="document-results" id="document-results" hidden></div>
         <div class="manual-add">
