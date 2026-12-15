@@ -101,6 +101,14 @@
   .draft-actions { flex-wrap: wrap; }
 }
 
+/* 核对区常驻原图：边看原截图边改格子，不用来回滚动 */
+.ref-shot { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfe; cursor: zoom-in; overflow: hidden; }
+.ref-shot[hidden] { display: none; }
+.ref-shot img { display: block; max-width: 100%; max-height: 150px; margin: 0 auto; object-fit: contain; transition: max-height .16s ease; }
+.ref-shot.is-zoomed { cursor: zoom-out; }
+.ref-shot.is-zoomed img { max-height: 70vh; }
+.ref-shot figcaption { padding: 6px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: center; }
+
 @media (prefers-color-scheme: dark) {
   .upload-box { border-color: #3a4356; background: #161c29; }
   .upload-box:hover { border-color: #6f84e6; background: #1a2232; }
@@ -117,5 +125,7 @@
   .review-summary { background: #16302a; color: #8fd0b3; }
   .review-summary.has-warnings { background: #2b2413; color: #d9c08a; }
   .ocr-details pre { background: #161c29; }
+  .ref-shot { background: #161c29; border-color: var(--line); }
+  .ref-shot figcaption { border-top-color: var(--line); }
   .error-box { background: #2f1a1d; border-color: #5c2b31; color: #f0a3ab; }
 }

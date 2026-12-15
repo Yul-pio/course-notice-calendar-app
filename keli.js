@@ -714,6 +714,80 @@
 
   /* ---------- 导出辅助 ---------- */
 
+  /**
+   * 检测识别结果里的「空档」——OCR 漏行最常见的三种表现：
+   * 1. 节次中间断了一截（前后都有课，中间空着）
+   * 2. 周次中间缺了某一周
+   * 3. 周一到周五里有一整天完全没识别到课
+   * 只做提示，不替用户下结论，false positive 由用户对照原图判断。
+   */
+  /** 课程记录里的 day 以 0 = 星期一，和 Date.getDay() 不同，单独维护一张表 */
+  const COURSE_DAY_CN = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+
+  function findScheduleGaps(courses) {
+    const gaps = [];
+    const list = Array.isArray(courses) ? courses : [];
+    if (!list.length) return gaps;
+
+    // 1. 节次空档：必须按天算——别的天有课，不等于这一天没漏
+    const byDay = new Map();
+    list.forEach((course) => {
+      const day = Number(course.day);
+      const start = Number(course.sectionStart);
+      const end = Number(course.sectionEnd);
+      if (!Number.isInteger(day) || day < 0 || day > 6) return;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) return;
+      if (!byDay.has(day)) byDay.set(day, new Set());
+      const covered = byDay.get(day);
+      for (let section = start; section <= end; section += 1) covered.add(section);
+    });
+    [...byDay.keys()].sort((a, b) => a - b).forEach((day) => {
+      const covered = byDay.get(day);
+      const max = Math.max(...covered);
+      let runStart = null;
+      for (let section = 1; section <= max + 1; section += 1) {
+        if (section <= max && !covered.has(section)) {
+          if (runStart === null) runStart = section;
+          continue;
+        }
+        if (runStart !== null) {
+          // 只有前后两侧都有课时才可疑；整段晚间没课属于正常
+          if (covered.has(runStart - 1) && covered.has(section)) {
+            const label = runStart === section - 1 ? `第 ${runStart} 节` : `第 ${runStart}-${section - 1} 节`;
+            gaps.push(`${COURSE_DAY_CN[day]}${label}前后都有课、中间没有识别到课程，请对照原图确认是否漏行`);
+          }
+          runStart = null;
+        }
+      }
+    });
+
+    // 2. 周次空档：整个学期有某一周一条课都没有，才值得怀疑
+    const weeks = new Set();
+    list.forEach((course) => {
+      getCourseWeeks(course.weeks).forEach((week) => weeks.add(week));
+    });
+    if (weeks.size > 1) {
+      const min = Math.min(...weeks);
+      const max = Math.max(...weeks);
+      const missing = [];
+      for (let week = min; week <= max; week += 1) {
+        if (!weeks.has(week)) missing.push(week);
+      }
+      if (missing.length && missing.length <= 6) {
+        gaps.push(`第 ${missing.join('、')} 周没有任何课程，请确认原表那几周本来就没课`);
+      }
+    }
+
+    // 3. 周一到周五某天整天空着
+    const usedDays = new Set(list.map((course) => Number(course.day)));
+    const emptyWeekdays = [0, 1, 2, 3, 4].filter((day) => !usedDays.has(day));
+    if (emptyWeekdays.length && emptyWeekdays.length <= 2) {
+      gaps.push(`${emptyWeekdays.map((day) => COURSE_DAY_CN[day]).join('、')}一整天没有识别到课程，请确认是本来没课还是漏识别`);
+    }
+
+    return gaps;
+  }
+
   function downloadIcs(content, filename) {
     const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -755,6 +829,7 @@
     hashUid,
     buildEventCalendar,
     buildTimetableCalendar,
+    findScheduleGaps,
     downloadIcs,
     countEvents
   };

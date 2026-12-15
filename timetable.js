@@ -1,6 +1,8 @@
 const imageInput = document.querySelector('#timetable-image');
 const preview = document.querySelector('#image-preview');
 const previewImage = document.querySelector('#preview-image');
+const refShot = document.querySelector('#ref-shot');
+const refShotImg = document.querySelector('#ref-shot-img');
 const recognizeButton = document.querySelector('#recognize-button');
 const statusLabel = document.querySelector('#ocr-status');
 const errorBox = document.querySelector('#timetable-error');
@@ -262,6 +264,7 @@ function getCourseWarnings() {
     const examples = [...conflictExamples].slice(0, 2).join('；');
     warnings.push(`有 ${conflicts.size} 处上课时间重叠${examples ? `（如：${examples}）` : ''}，请确认是否识别错误`);
   }
+  Keli.findScheduleGaps(courses).forEach((gap) => warnings.push(gap));
   return warnings;
 }
 
@@ -678,6 +681,9 @@ function clearSelectedImage({ persist = true } = {}) {
   imageInput.value = '';
   preview.hidden = true;
   previewImage.removeAttribute('src');
+  refShot.hidden = true;
+  refShotImg.removeAttribute('src');
+  refShot.classList.remove('is-zoomed');
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = '';
   recognizeButton.disabled = true;
@@ -752,6 +758,9 @@ imageInput.addEventListener('change', () => {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(file);
   previewImage.src = previewUrl;
+  refShotImg.src = previewUrl;
+  refShot.hidden = false;
+  refShot.classList.remove('is-zoomed');
   document.querySelector('#image-name').textContent = file.name;
   document.querySelector('#image-size').textContent = `${(file.size / 1024 / 1024).toFixed(1)} MB`;
   preview.hidden = false;
@@ -766,6 +775,12 @@ imageInput.addEventListener('change', () => {
 
 document.querySelector('#remove-image').addEventListener('click', () => {
   clearSelectedImage();
+});
+
+// 核对区常驻原图：边看原截图边改格子，不用来回滚动
+refShot.addEventListener('click', () => {
+  refShot.classList.toggle('is-zoomed');
+  refShot.setAttribute('aria-expanded', refShot.classList.contains('is-zoomed') ? 'true' : 'false');
 });
 
 recognizeButton.addEventListener('click', async () => {

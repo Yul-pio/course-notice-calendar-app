@@ -477,5 +477,92 @@ test('结束早于开始的节次被丢弃', () => {
   assert.equal(Keli.parsePeriodTimes('1=09:00-08:00').size, 0);
 });
 
+/* ---------- 漏行检测 ---------- */
+console.log('\n[9] 漏行检测（OCR 漏课的三种表现）');
+
+function course(sectionStart, sectionEnd, day = 0, weeks = '1-16') {
+  return { name: '课程', day, weeks, sectionStart, sectionEnd, room: '' };
+}
+
+test('连续排课不误报', () => {
+  const gaps = Keli.findScheduleGaps([
+    course(1, 2, 0), course(3, 4, 0), course(5, 6, 0),
+    course(1, 2, 1), course(3, 4, 1), course(5, 6, 1),
+    course(1, 2, 2), course(3, 4, 2), course(5, 6, 2),
+    course(1, 2, 3), course(3, 4, 3), course(5, 6, 3),
+    course(1, 2, 4), course(3, 4, 4), course(5, 6, 4)
+  ]);
+  assert.deepEqual(gaps, []);
+});
+
+test('节次中间断档会被提示', () => {
+  const gaps = Keli.findScheduleGaps([
+    course(1, 2, 0), course(5, 6, 0),
+    course(1, 2, 1), course(3, 4, 1), course(5, 6, 1),
+    course(1, 2, 2), course(3, 4, 2), course(5, 6, 2),
+    course(1, 2, 3), course(3, 4, 3), course(5, 6, 3),
+    course(1, 2, 4), course(3, 4, 4), course(5, 6, 4)
+  ]);
+  assert.ok(gaps.some((g) => g.includes('第 3-4 节') && g.includes('漏行')), gaps.join('|'));
+});
+
+test('整段晚间没课不算漏行（不误报）', () => {
+  // 只排 1-4 节，第 5-6 节之后本来就没课
+  const gaps = Keli.findScheduleGaps([
+    course(1, 2, 0), course(3, 4, 0),
+    course(1, 2, 1), course(3, 4, 1),
+    course(1, 2, 2), course(3, 4, 2),
+    course(1, 2, 3), course(3, 4, 3),
+    course(1, 2, 4), course(3, 4, 4)
+  ]);
+  assert.equal(gaps.filter((g) => g.includes('节')).length, 0, gaps.join('|'));
+});
+
+test('全学期某周一条课都没有会被提示', () => {
+  const gaps = Keli.findScheduleGaps([
+    course(1, 2, 0, '1-8,10-16'),
+    course(3, 4, 0, '1-8,10-16'),
+    course(1, 2, 1, '1-8,10-16')
+  ]);
+  assert.ok(gaps.some((g) => g.includes('第 9 周')), gaps.join('|'));
+});
+
+test('只是一门课单独跳过某周不误报', () => {
+  // 单双周、前八周结课这类写法很常见，不能当成漏行
+  const gaps = Keli.findScheduleGaps([
+    course(1, 2, 0, '1-8,10-16'),
+    course(3, 4, 0, '1-16'),
+    course(1, 2, 1, '1-16')
+  ]);
+  assert.ok(!gaps.some((g) => g.includes('周')), gaps.join('|'));
+});
+
+test('周一到周五某天整天空会被提示', () => {
+  const gaps = Keli.findScheduleGaps([
+    course(1, 2, 0), course(3, 4, 0),
+    course(1, 2, 1), course(3, 4, 1),
+    course(1, 2, 2), course(3, 4, 2),
+    course(1, 2, 3), course(3, 4, 3)
+    // 周五(4)整天没有课
+  ]);
+  assert.ok(gaps.some((g) => g.includes('星期五')), gaps.join('|'));
+});
+
+test('周末没课不误报', () => {
+  const gaps = Keli.findScheduleGaps([
+    course(1, 2, 0), course(3, 4, 0),
+    course(1, 2, 1), course(3, 4, 1),
+    course(1, 2, 2), course(3, 4, 2),
+    course(1, 2, 3), course(3, 4, 3),
+    course(1, 2, 4), course(3, 4, 4)
+  ]);
+  assert.ok(!gaps.some((g) => g.includes('星期六') || g.includes('星期日')), gaps.join('|'));
+});
+
+test('空课程表不抛错', () => {
+  assert.deepEqual(Keli.findScheduleGaps([]), []);
+  assert.deepEqual(Keli.findScheduleGaps(null), []);
+});
+
 console.log(`\n结果：${passed} 通过，${failed} 失败\n`);
 process.exitCode = failed ? 1 : 0;
