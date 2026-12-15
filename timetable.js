@@ -1,3 +1,5 @@
+import { normalizeText, parseScheduleLines, getCourseWeeks, parsePeriodTimes, extractTextLines } from './timetable-parser.mjs';
+
 const imageInput = document.querySelector('#timetable-image');
 const preview = document.querySelector('#image-preview');
 const previewImage = document.querySelector('#preview-image');
@@ -34,137 +36,8 @@ function clearError() {
   errorBox.hidden = true;
 }
 
-function normalizeText(text) {
-  return text.replace(/\s+/g, '').replace(/[【（]/g, '[').replace(/[】）]/g, ']')
-    .replace(/[－–—]/g, '-').replace(/[，、]/g, ',');
-}
-
 function createCourseId() {
   return crypto.randomUUID();
-}
-
-function parseWeekList(spec) {
-  const weeks = new Set();
-  const parts = spec.split(',').map((part) => part.trim());
-  if (!parts.length || parts.some((part) => !/^\d+(?:-\d+)?$/.test(part))) return [];
-  for (const part of parts) {
-    const range = part.match(/^(\d+)(?:-(\d+))?$/);
-    const start = Number(range[1]);
-    const end = Number(range[2] || range[1]);
-    if (start < 1 || end < start || end > 52) return [];
-    for (let week = start; week <= end; week += 1) weeks.add(week);
-  }
-  return [...weeks].sort((a, b) => a - b);
-}
-
-function parseScheduleLine(line) {
-  const compact = normalizeText(line);
-  const weekMatch = compact.match(/^([\d,-]+)(?=周|\[|\()/);
-  const periodMatch = compact.match(/\[(\d+(?:[-,]\d+)*)/);
-  if (!weekMatch || !periodMatch) return null;
-  const weekNumbers = parseWeekList(weekMatch[1]);
-  const periods = periodMatch[1].split(/[-,]/).map(Number).filter((period) => period >= 1 && period <= 20);
-  if (!weekNumbers.length || !periods.length) return null;
-  const weekMode = compact.includes('单周') ? '单周' : compact.includes('双周') ? '双周' : '';
-  return {
-    weeks: `${weekMatch[1]}${weekMode}`,
-    sectionStart: Math.min(...periods),
-    sectionEnd: Math.max(...periods)
-  };
-}
-
-function isMetadataLine(line) {
-  const text = normalizeText(line);
-  return !text || /^[\-—_]+$/.test(text) || /周|\d+节/.test(text) ||
-    /楼|室|馆|校区|教室|班[)）]?/.test(text) || /^[Pp]$/.test(text);
-}
-
-function findRoom(lines, startIndex) {
-  for (const line of lines.slice(startIndex, startIndex + 4)) {
-    const text = line.text.trim();
-    if (/楼|室|馆|D\d{2,}/i.test(text)) return text;
-  }
-  return '';
-}
-
-function getCourseTitle(lines) {
-  const candidate = lines.find((line) => !isMetadataLine(line.text))?.text.trim().replace(/[Pp]$/, '').trim();
-  if (!candidate || /^[\u4e00-\u9fff]{2,3}$/.test(candidate) || /^[A-Z]{2,}\d+$/i.test(candidate)) {
-    return '待确认课程';
-  }
-  return candidate;
-}
-
-function parseScheduleLines(ocrLines) {
-  const rows = [];
-  for (const word of [...ocrLines].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)) {
-    let row = rows.find((candidate) => word.y0 <= candidate.y1 + 4 && word.y1 >= candidate.y0 - 4);
-    if (!row) {
-      row = { y0: word.y0, y1: word.y1, words: [] };
-      rows.push(row);
-    }
-    row.words.push(word);
-    row.y0 = Math.min(row.y0, word.y0);
-    row.y1 = Math.max(row.y1, word.y1);
-  }
-  const headerRow = rows.find((row) => row.words.some((word) => normalizeText(word.text).includes('星期')));
-  const headerWords = headerRow?.words
-    .map((word) => ({ ...word, compact: normalizeText(word.text) }))
-    .filter((word) => /[一二三四五六日天]$/.test(word.compact))
-    .sort((a, b) => a.x0 - b.x0) ?? [];
-  const headers = headerWords.map((word, day) => ({
-    day,
-    x: (word.x0 + word.x1) / 2,
-    bottom: headerRow.y1
-  }));
-  if (headers.length < 5) return [];
-
-  const headerBottom = Math.max(...headers.map((header) => header.bottom));
-  const sortedHeaders = headers.sort((a, b) => a.x - b.x);
-  const boundaries = sortedHeaders.map((header, index) => {
-    const previousGap = sortedHeaders[index].x - (sortedHeaders[index - 1]?.x ?? sortedHeaders[index + 1]?.x);
-    const nextGap = (sortedHeaders[index + 1]?.x ?? sortedHeaders[index - 1]?.x) - sortedHeaders[index].x;
-    const left = index === 0 ? header.x - nextGap / 2 : (sortedHeaders[index - 1].x + header.x) / 2;
-    const right = index === sortedHeaders.length - 1 ? header.x + previousGap / 2 : (header.x + sortedHeaders[index + 1].x) / 2;
-    return { ...header, left, right };
-  });
-  const byDay = Array.from({ length: 7 }, () => []);
-  for (const row of rows) {
-    if (row.y1 <= headerBottom + 5) continue;
-    for (const column of boundaries) {
-      const words = row.words.filter((word) => {
-        const centerX = (word.x0 + word.x1) / 2;
-        return centerX >= column.left && centerX < column.right;
-      });
-      if (words.length) {
-        byDay[column.day].push({
-          text: words.sort((a, b) => a.x0 - b.x0).map((word) => word.text).join(''),
-          y0: row.y0,
-          y1: row.y1
-        });
-      }
-    }
-  }
-
-  const results = [];
-  byDay.forEach((lines, day) => {
-    lines.sort((a, b) => a.y0 - b.y0);
-    let previousScheduleIndex = -1;
-    lines.forEach((line, index) => {
-      const schedule = parseScheduleLine(line.text);
-      if (!schedule) return;
-      const segment = lines.slice(previousScheduleIndex + 1, index);
-      results.push({
-        id: createCourseId(),
-        name: getCourseTitle(segment),
-        day,
-        ...schedule,
-        room: findRoom(lines, index + 1)
-      });
-      previousScheduleIndex = index;
-    });
-  });
-  return results;
 }
 
 function renderCourses() {
@@ -251,24 +124,6 @@ function makeLabeledField(label, field) {
   const wrapper = document.createElement('label');
   wrapper.append(document.createTextNode(label), field);
   return wrapper;
-}
-
-function parsePeriodTimes() {
-  const periods = new Map();
-  for (const rawLine of periodTimesInput.value.split(/\n/)) {
-    const match = rawLine.trim().match(/^(\d{1,2})\s*=\s*((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)$/);
-    if (match && match[2] < match[3]) periods.set(Number(match[1]), { start: match[2], end: match[3] });
-  }
-  return periods;
-}
-
-function getCourseWeeks(course) {
-  const spec = course.weeks.replace(/[\s()[\]（）【】]/g, '');
-  const weekMode = spec.includes('单周') ? '单周' : spec.includes('双周') ? '双周' : '';
-  const weeks = parseWeekList(spec.replace(/单周|双周/g, ''));
-  if (weekMode === '单周') return weeks.filter((week) => week % 2 === 1);
-  if (weekMode === '双周') return weeks.filter((week) => week % 2 === 0);
-  return weeks;
 }
 
 function isExportReady() {
@@ -358,6 +213,11 @@ function getCourseWarnings() {
 }
 
 function updateReviewSummary() {
+  if (!courses.length) {
+    reviewSummary.classList.remove('has-warnings');
+    reviewSummary.textContent = '还没有课程记录。可以点击“手动添加课程”逐门录入，或换一张更清晰的完整课表截图后重试。';
+    return;
+  }
   const warnings = getCourseWarnings();
   reviewSummary.classList.toggle('has-warnings', warnings.length > 0);
   reviewSummary.textContent = warnings.length
@@ -446,26 +306,17 @@ function loadOcrScript() {
   });
 }
 
-function extractTextLines(data) {
-  return (data.blocks || []).flatMap((block) => block.paragraphs || [])
-    .flatMap((paragraph) => paragraph.lines || [])
-    .flatMap((line) => line.words || [])
-    .map((word) => ({
-      text: word.text,
-      x0: word.bbox.x0,
-      x1: word.bbox.x1,
-      y0: word.bbox.y0,
-      y1: word.bbox.y1
-    })).filter((word) => word.text.trim());
-}
-
 async function prepareImage(file) {
   const image = await createImageBitmap(file);
-  const scale = Math.min(1.6, 2800 / Math.max(image.width, image.height));
+  const longEdge = Math.max(image.width, image.height);
+  const scale = Math.min(2, Math.max(0.85, 3400 / longEdge));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);
-  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext('2d');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
   return canvas;
 }
@@ -527,15 +378,16 @@ recognizeButton.addEventListener('click', async () => {
         }
       }
     });
+    await worker.setParameters({ tessedit_pageseg_mode: window.Tesseract.PSM.AUTO });
     const ocrImage = await prepareImage(selectedFile);
     const { data } = await worker.recognize(ocrImage, {}, { text: true, blocks: true });
     ocrText.textContent = data.text || '未识别到文字';
     const lines = extractTextLines(data);
     courses = parseScheduleLines(lines);
     if (!courses.length) {
-      coursePanel.hidden = true;
-      showError('没有识别到包含周次和节次的课程。请使用包含星期标题、文字清晰且未裁切的完整课表截图重试。');
-      statusLabel.textContent = '识别完成，但没有解析出课程';
+      renderCourses();
+      showError('这张截图的表格版式比较复杂，暂时没有自动解析出课程。你可以换一张更清晰的完整课表截图重试，或直接点击“手动添加课程”继续录入。');
+      statusLabel.textContent = '识别完成，但需要手动补充';
       return;
     }
     renderCourses();
