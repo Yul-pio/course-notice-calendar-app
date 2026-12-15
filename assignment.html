@@ -4,31 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="本地提取 PDF 和 Word 作业要求与文件内容，整理清单并核对格式和字数。">
+  <meta name="description" content="本地读取 PDF 和 Word 作业要求与待交文件，整理可勾选清单并核对格式、字数和原词要求。不上传、不保存文件。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>作业检查器 - 课历</title>
+  <title>作业要求核对 - 课历</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="assignment.css">
 </head>
-<body>
+<body class="assignment-page">
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="index.html" aria-label="返回课历首页"><span class="brand-mark">课</span><span>课历</span></a>
-      <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
-      <span class="privacy"><span class="privacy-dot"></span>内容仅在本机处理</span>
+      <nav class="nav-links" aria-label="工具">
+        <a class="nav-link" href="index.html">通知变日历</a>
+        <a class="nav-link" href="timetable.html">截图导课表</a>
+        <a class="nav-link is-current" href="assignment.html" aria-current="page">作业要求核对</a>
+      </nav>
+      <span class="privacy"><span class="privacy-dot"></span>本机处理 · 不上传</span>
     </header>
 
     <section class="intro" aria-labelledby="page-title">
-      <div class="eyebrow">实验版 · 作业交付清单</div>
-      <h1 id="page-title">别因为漏一项白丢分</h1>
-      <p>上传老师要求和待交文件，先检查清单、格式、字数和可检索内容。</p>
+      <div class="eyebrow">本地作业交付核对</div>
+      <h1 id="page-title">交作业前，逐项核对要求</h1>
+      <p>上传老师要求和待交文件，快速核对格式、字数、附件与原文要求；也可以只粘贴文字，生成可勾选清单。</p>
+      <div class="trust-pills" aria-label="使用说明">
+        <span class="trust-pill">PDF / Word 本机读取</span>
+        <span class="trust-pill">文件不上传</span>
+        <span class="trust-pill">结论可人工复核</span>
+      </div>
     </section>
 
-    <section class="workspace" aria-label="作业文件检查器">
+    <section class="workspace" aria-label="作业要求核对工具">
       <div class="panel input-panel">
         <div class="panel-heading">
           <div><span class="step">01</span><h2>提供老师的作业要求</h2></div>
-          <button class="text-button" id="sample-button" type="button">填入示例</button>
+          <button class="text-button demo-text-button" id="sample-button" type="button">运行示例 <span aria-hidden="true">→</span></button>
         </div>
         <label class="sr-only" for="assignment-input">作业说明文字</label>
         <textarea id="assignment-input" placeholder="粘贴作业通知、评分要求或提交规范……" spellcheck="false"></textarea>
@@ -38,7 +47,7 @@
           <span class="file-selection" id="requirement-file-name">尚未选择文件</span>
         </div>
         <div class="input-footer">
-          <span>要求文字与文件内容只在当前浏览器处理，不会上传。</span>
+          <span>示例会立即生成核对清单；你自己的要求和文件只在本机读取，不会上传或保存。</span>
         </div>
       </div>
 
@@ -84,7 +93,7 @@
         </div>
         <div class="result-footer">
           <button class="secondary-button" id="copy-button" type="button">复制未完成清单</button>
-          <button class="primary-button" id="reset-button" type="button">重新整理</button>
+          <button class="primary-button" id="reset-button" type="button">继续修改要求</button>
         </div>
         <p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
       </div>
@@ -92,7 +101,7 @@
 
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
-      <span>使用 PDF.js 本地读取 PDF，DOCX 在浏览器中解压；不上传、不保存文件。扫描版 PDF 暂不支持 OCR。</span>
+      <span>隐私优先：PDF.js 在本地读取 PDF，DOCX 在浏览器中解压；不上传、不保存文件。扫描版 PDF 暂不支持 OCR，规则检查结果请人工复核。</span>
     </footer>
   </main>
   <script type="module" src="assignment.js"></script>

@@ -4,65 +4,168 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="把课程通知里的作业、考试和截止日期整理成日历文件。纯浏览器处理，不上传内容。">
+  <meta name="description" content="把班群和教务通知里的截止时间提取出来，核对后导出带提醒的手机日历。文字只在本机处理，不上传。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>课历 - 课程通知转日历</title>
+  <title>课历 - 把课程通知变成手机日历提醒</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main class="shell">
+  <main class="shell" id="top">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
+      <a class="brand" href="index.html" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
       <nav class="nav-links" aria-label="工具">
-        <a class="nav-link" href="timetable.html">截图导入课表 <span aria-hidden="true">→</span></a>
-        <a class="nav-link" href="assignment.html">作业检查器 <span aria-hidden="true">→</span></a>
+        <a class="nav-link is-current" href="index.html" aria-current="page">通知变日历</a>
+        <a class="nav-link" href="timetable.html">截图导课表</a>
+        <a class="nav-link" href="assignment.html">作业要求核对</a>
       </nav>
-      <span class="privacy"><span class="privacy-dot"></span>内容仅在本机处理</span>
+      <a class="privacy" href="#privacy"><span class="privacy-dot"></span>本机处理 · 不上传</a>
     </header>
 
-    <section class="intro" aria-labelledby="page-title">
-      <div class="eyebrow">给忙碌的大学生</div>
-      <h1 id="page-title">别再错过课程截止日期</h1>
-      <p>粘贴课程通知，确认提取的事项，然后导入手机或电脑日历。</p>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>给忙碌的大学生<span class="eyebrow-line" aria-hidden="true"></span></div>
+      <h1 id="page-title">把班群通知，变成<br><em>不会错过的日历提醒</em></h1>
+      <p class="hero-lead">粘贴课程通知，自动提取事项和截止时间；逐项核对修改后，一键导出到手机日历并设置提醒。</p>
+      <div class="hero-actions">
+        <button class="primary-button hero-demo-button" id="hero-demo-button" type="button">一键试用完整示例 <span aria-hidden="true">→</span></button>
+        <a class="secondary-button hero-secondary-button" href="#notice-input">粘贴我的通知</a>
+      </div>
+      <div class="trust-pills" aria-label="使用说明">
+        <span class="trust-pill">不用注册</span>
+        <span class="trust-pill">不用加好友</span>
+        <span class="trust-pill">文字不上传</span>
+        <span class="trust-pill">可逐项修改</span>
+      </div>
     </section>
 
     <section class="workspace" aria-label="课程通知转换器">
       <div class="panel input-panel">
         <div class="panel-heading">
-          <div><span class="step">01</span><h2>粘贴课程通知</h2></div>
-          <button class="text-button" id="sample-button" type="button">试试示例</button>
+          <div><span class="step">01</span><h2>粘贴班群或教务通知</h2></div>
+          <button class="text-button demo-text-button" id="sample-button" type="button">运行示例 <span aria-hidden="true">→</span></button>
         </div>
         <label class="sr-only" for="notice-input">课程通知文字</label>
-        <textarea id="notice-input" placeholder="例如：\n6月12日 23:59 前提交实验报告\n下周五下午2点：英语口语测验\n明天 9:00 交小组作业" spellcheck="false"></textarea>
+        <textarea id="notice-input" placeholder="例如：&#10;6月12日 23:59 前提交实验报告&#10;下周五下午2点：英语口语测验&#10;明天 9:00 交小组作业" spellcheck="false"></textarea>
         <div class="input-footer">
-          <span>一行写一件事，日期和事项放在同一行，识别更准确。</span>
+          <span class="local-note"><span class="local-note-dot" aria-hidden="true"></span>文字只在本机解析，不上传、不保存。一行写一件事，识别更准确。</span>
           <button class="primary-button" id="parse-button" type="button">提取事项 <span aria-hidden="true">→</span></button>
         </div>
       </div>
 
       <div class="panel result-panel" id="result-panel" hidden>
         <div class="panel-heading result-heading">
-          <div><span class="step">02</span><h2>检查并确认</h2></div>
+          <div><span class="step">02</span><h2>核对并设置提醒</h2></div>
           <span class="count" id="event-count">0 项</span>
         </div>
-        <p class="hint">提取结果可能不准确，请核对日期和事项。没有时间的事项会作为全天事件。</p>
+        <div class="verification-note">
+          <strong>机器只负责初稿，你来把关。</strong>
+          <span id="result-status">事项名称、日期和时间都可以直接修改；相对日期已换算成具体日期。</span>
+        </div>
         <div class="events" id="events"></div>
         <div class="unmatched" id="unmatched" hidden>
-          <strong>这些行没识别出日期</strong>
+          <strong>这些内容没识别出日期，请手动检查</strong>
           <ul id="unmatched-list"></ul>
         </div>
+
+        <div class="reminder-bar">
+          <div class="reminder-copy">
+            <strong>手机日历提醒</strong>
+            <span>提醒会直接写进日历文件，导入后不用一直打开本页。全天事项仅写入“提前 1 天”提醒。</span>
+          </div>
+          <label class="reminder-control">
+            <span class="sr-only">选择提醒时间</span>
+            <select id="reminder-select">
+              <option value="1d,1h">提前 1 天 + 1 小时</option>
+              <option value="1d">提前 1 天</option>
+              <option value="1h">提前 1 小时</option>
+              <option value="30m">提前 30 分钟</option>
+              <option value="none">不设置提醒</option>
+            </select>
+          </label>
+        </div>
+
         <div class="result-footer">
           <button class="secondary-button" id="add-button" type="button">＋ 手动添加</button>
-          <button class="primary-button" id="download-button" type="button">下载日历文件 <span aria-hidden="true">↓</span></button>
+          <button class="primary-button download-button" id="download-button" type="button">下载带提醒的日历 <span aria-hidden="true">↓</span></button>
+        </div>
+
+        <div class="download-success" id="download-success" role="status" aria-live="polite" hidden>
+          <div class="download-success-head">
+            <div>
+              <strong>日历文件已生成</strong>
+              <span id="download-detail">请打开下载的 keli-reminders.ics 文件并导入系统日历。</span>
+            </div>
+            <span class="success-mark" aria-hidden="true">✓</span>
+          </div>
+          <details class="import-guide" id="import-guide">
+            <summary>怎么导入手机日历？点这里看 3 步说明</summary>
+            <ol>
+              <li>在浏览器“下载”或手机“文件管理”里找到 <strong>keli-reminders.ics</strong>。</li>
+              <li>点开后选择“添加到日历”或“导入”，允许系统日历读取。</li>
+              <li>打开手机日历，确认事项的日期、时间和提醒都已经出现。</li>
+            </ol>
+            <p>如果 QQ / 微信内置浏览器没有弹出日历，请点右上角菜单，选择“在浏览器打开”后再导入。</p>
+          </details>
         </div>
       </div>
     </section>
 
+    <section class="trust-section" id="privacy" aria-labelledby="trust-title">
+      <div class="section-kicker">为什么可以放心用</div>
+      <h2 class="section-title" id="trust-title">你的课程通知，不需要经过任何服务器</h2>
+      <div class="trust-grid">
+        <article class="trust-card">
+          <span class="trust-icon trust-icon-green" aria-hidden="true">本</span>
+          <h3>只在本机处理</h3>
+          <p>通知文字在浏览器里解析，不上传、不保存。刷新页面后，网站不会留下你的通知内容。</p>
+        </article>
+        <article class="trust-card">
+          <span class="trust-icon trust-icon-blue" aria-hidden="true">改</span>
+          <h3>结果可核对、可修改</h3>
+          <p>“下周五”“明天”会换算成具体日期并明确标出；机器可能认错的地方，你可以直接改。</p>
+        </article>
+        <article class="trust-card">
+          <span class="trust-icon trust-icon-amber" aria-hidden="true">醒</span>
+          <h3>提醒写进系统日历</h3>
+          <p>导出的是通用 .ics 文件，可导入 iPhone、安卓或电脑日历，关闭网页后仍由系统提醒。</p>
+        </article>
+      </div>
+      <p class="open-source-note">本项目代码公开，可在 <a href="https://github.com/yul-pio/course-notice-calendar-app" target="_blank" rel="noreferrer">GitHub 查看源码与更新记录</a>。</p>
+    </section>
+
+    <section class="more-tools" aria-labelledby="tools-title">
+      <div class="section-kicker">课历的另外两个小工具</div>
+      <h2 class="section-title" id="tools-title">开学和交作业时，也能少漏一项</h2>
+      <div class="tool-grid">
+        <a class="tool-card" href="timetable.html">
+          <span class="tool-badge">课表截图</span>
+          <h3>把课表截图变成日历</h3>
+          <p>本地识别课程、周次、节次和教室，核对后导出到手机日历。</p>
+          <span class="tool-link">去导入课表 <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="tool-card" href="assignment.html">
+          <span class="tool-badge tool-badge-mint">作业交付</span>
+          <h3>交作业前，把要求逐项对一遍</h3>
+          <p>读取 PDF / Word，检查格式、字数、附件和原词要求，生成可勾选清单。</p>
+          <span class="tool-link">去核对作业 <span aria-hidden="true">→</span></span>
+        </a>
+      </div>
+    </section>
+
+    <section class="feedback-card" aria-labelledby="feedback-title">
+      <div>
+        <div class="section-kicker">一起把它改得更好用</div>
+        <h2 id="feedback-title">遇到识别不了的课程通知？</h2>
+        <p>去掉姓名、学号等隐私信息后，把那条通知的真实格式发给我。我会优先适配最常见的中文通知格式。</p>
+      </div>
+      <a class="secondary-button feedback-link" href="https://github.com/yul-pio/course-notice-calendar-app/issues/new" target="_blank" rel="noreferrer">反馈通知格式 <span aria-hidden="true">↗</span></a>
+    </section>
+
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
-      <span>隐私优先：文字不会上传或保存。当前支持常见中文日期、星期和时间格式。</span>
+      <span>隐私优先：解析和日历文件生成都在当前浏览器完成。当前支持常见中文日期、星期和时间格式，导出前请核对结果。</span>
     </footer>
   </main>
+  <script src="notice-parser.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

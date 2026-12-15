@@ -1,204 +1,256 @@
-const input = document.querySelector('#notice-input');
-const parseButton = document.querySelector('#parse-button');
-const sampleButton = document.querySelector('#sample-button');
-const resultPanel = document.querySelector('#result-panel');
-const eventsContainer = document.querySelector('#events');
-const eventCount = document.querySelector('#event-count');
-const unmatchedPanel = document.querySelector('#unmatched');
-const unmatchedList = document.querySelector('#unmatched-list');
-const downloadButton = document.querySelector('#download-button');
+(() => {
+  'use strict';
 
-const sampleNotice = `6月12日 23:59 前提交实验报告\n下周五下午2点：英语口语测验\n明天 9:00 交小组作业\n周一前完成第三章阅读`;
-const weekdays = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
-let events = [];
-
-function pad(value) { return String(value).padStart(2, '0'); }
-function toDateInput(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
-function validDate(year, month, day) {
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
-}
-
-function parseDate(text, now = new Date()) {
-  let match;
-  if ((match = text.match(/(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?/))) {
-    const date = validDate(Number(match[1]), Number(match[2]), Number(match[3]));
-    return date ? { date, token: match[0] } : null;
+  const parserApi = globalThis.KeliNoticeParser;
+  if (!parserApi) {
+    console.error('Notice parser failed to load.');
+    return;
   }
-  if ((match = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日?/)) || (match = text.match(/(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})(?=\s|$|[，,:：])/))) {
-    const month = Number(match[1]);
-    const day = Number(match[2]);
-    let year = now.getFullYear();
-    let date = validDate(year, month, day);
-    if (!date) return null;
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const daysFromToday = Math.round((date - today) / 86400000);
-    if (daysFromToday < -90) date = validDate(++year, month, day);
-    return date ? { date, token: match[0] } : null;
+
+  const { parseNotice, generateCalendar, isPastEvent } = parserApi;
+  const input = document.querySelector('#notice-input');
+  const parseButton = document.querySelector('#parse-button');
+  const sampleButton = document.querySelector('#sample-button');
+  const heroDemoButton = document.querySelector('#hero-demo-button');
+  const resultPanel = document.querySelector('#result-panel');
+  const eventsContainer = document.querySelector('#events');
+  const eventCount = document.querySelector('#event-count');
+  const resultStatus = document.querySelector('#result-status');
+  const unmatchedPanel = document.querySelector('#unmatched');
+  const unmatchedList = document.querySelector('#unmatched-list');
+  const downloadButton = document.querySelector('#download-button');
+  const reminderSelect = document.querySelector('#reminder-select');
+  const downloadSuccess = document.querySelector('#download-success');
+  const downloadDetail = document.querySelector('#download-detail');
+  const importGuide = document.querySelector('#import-guide');
+
+  function pad(value) { return String(value).padStart(2, '0'); }
+  function toDateInput(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
+
+  function buildSampleNotice(now = new Date()) {
+    const upcoming = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3);
+    return [
+      `${upcoming.getMonth() + 1}月${upcoming.getDate()}日 23:59 前提交实验报告`,
+      '下周五下午2点：英语口语测验',
+      '明天 9:00 交小组作业',
+      '周一前完成第三章阅读'
+    ].join('\n');
   }
-  if ((match = text.match(/(今天|今日|明天|明日|后天)/))) {
-    const offset = /后天/.test(match[0]) ? 2 : /明/.test(match[0]) ? 1 : 0;
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-    return { date, token: match[0] };
+
+  const sampleNotice = buildSampleNotice();
+  let events = [];
+
+  function hideDownloadFeedback() {
+    if (downloadSuccess) downloadSuccess.hidden = true;
   }
-  if ((match = text.match(/(下周|本周|这周|周|星期)([一二三四五六日天])/))) {
-    const target = weekdays[match[2]];
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const mondayOffset = (today.getDay() + 6) % 7;
-    let offset = target - today.getDay();
-    if (match[1] === '下周') offset += 7 - mondayOffset;
-    else if (offset <= 0) offset += 7;
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
-    return { date, token: match[0] };
+
+  function makeField(type, value, label, className = '') {
+    const field = document.createElement('input');
+    field.type = type;
+    field.value = value || '';
+    field.setAttribute('aria-label', label);
+    field.className = className;
+    return field;
   }
-  return null;
-}
 
-function parseTime(text) {
-  const match = text.match(/(上午|下午|晚上|中午)?\s*(\d{1,2})(?::([0-5]\d)|点(?:半|(\d{1,2})分?)?)/);
-  if (!match) return null;
-  let hour = Number(match[2]);
-  const minute = match[3] ? Number(match[3]) : match[0].includes('半') ? 30 : match[4] ? Number(match[4]) : 0;
-  const period = match[1];
-  if ((period === '下午' || period === '晚上') && hour < 12) hour += 12;
-  if (period === '中午' && hour < 11) hour += 12;
-  if (period === '上午' && hour === 12) hour = 0;
-  if (hour > 23 || minute > 59) return null;
-  return { time: `${pad(hour)}:${pad(minute)}`, token: match[0] };
-}
-
-function cleanTitle(line, dateToken, timeToken) {
-  let title = line;
-  if (dateToken) title = title.replace(dateToken, ' ');
-  if (timeToken) title = title.replace(timeToken, ' ');
-  title = title.replace(/(?:截止时间?|截至|最晚|请于|于|前完成|前提交|截止于)/g, ' ')
-    .replace(/^[\s\-—–•·*#：:，,。.!！?？]+|[\s\-—–•·*#：:，,。.!！?？]+$/g, '')
-    .replace(/[\s\-—–•·*#：:，,。.!！?？]{2,}/g, ' ')
-    .trim();
-  return title || '课程安排';
-}
-
-function parseNotice(text) {
-  const parsed = [];
-  const unmatched = [];
-  for (const rawLine of text.split(/\n+/)) {
-    const line = rawLine.replace(/^\s*(?:[-*•·]|\d+[.)、])\s*/, '').trim();
-    if (!line) continue;
-    const dateMatch = parseDate(line);
-    if (!dateMatch) { unmatched.push(line); continue; }
-    const timeMatch = parseTime(line);
-    parsed.push({
-      title: cleanTitle(line, dateMatch.token, timeMatch?.token),
-      date: toDateInput(dateMatch.date),
-      time: timeMatch?.time ?? ''
-    });
+  function eventIsValid(event) {
+    return Boolean(event.title.trim()) && /^\d{4}-\d{2}-\d{2}$/.test(event.date) && !Number.isNaN(new Date(`${event.date}T00:00:00`).getTime());
   }
-  return { parsed, unmatched };
-}
 
-function makeField(type, value, label) {
-  const field = document.createElement('input');
-  field.type = type;
-  field.value = value;
-  field.setAttribute('aria-label', label);
-  return field;
-}
-
-function renderEvents() {
-  eventsContainer.replaceChildren();
-  events.forEach((event, index) => {
-    const row = document.createElement('div');
-    row.className = 'event-row';
-    const title = makeField('text', event.title, '事项名称');
-    title.maxLength = 120;
-    title.placeholder = '事项名称';
-    const date = makeField('date', event.date, '事项日期');
-    const time = makeField('time', event.time, '事项时间（可选）');
-    title.addEventListener('input', () => { events[index].title = title.value; });
-    date.addEventListener('input', () => { events[index].date = date.value; });
-    time.addEventListener('input', () => { events[index].time = time.value; });
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'remove-button';
-    remove.textContent = '×';
-    remove.setAttribute('aria-label', `删除${event.title || '事项'}`);
-    remove.addEventListener('click', () => { events.splice(index, 1); renderEvents(); });
-    row.append(title, date, time, remove);
-    eventsContainer.append(row);
-  });
-  eventCount.textContent = `${events.length} 项`;
-  downloadButton.disabled = events.length === 0;
-}
-
-function showUnmatched(lines) {
-  unmatchedList.replaceChildren();
-  lines.forEach((line) => {
-    const item = document.createElement('li');
-    item.textContent = line;
-    unmatchedList.append(item);
-  });
-  unmatchedPanel.hidden = lines.length === 0;
-}
-
-sampleButton.addEventListener('click', () => { input.value = sampleNotice; input.focus(); });
-parseButton.addEventListener('click', () => {
-  if (!input.value.trim()) { input.focus(); return; }
-  const result = parseNotice(input.value);
-  events = result.parsed;
-  renderEvents();
-  showUnmatched(result.unmatched);
-  resultPanel.hidden = false;
-  resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-
-document.querySelector('#add-button').addEventListener('click', () => {
-  events.push({ title: '', date: toDateInput(new Date()), time: '' });
-  renderEvents();
-  const titleField = eventsContainer.lastElementChild?.querySelector('input');
-  titleField?.focus();
-});
-
-function escapeIcs(value) {
-  return String(value).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
-}
-function compactDate(date) { return date.replaceAll('-', ''); }
-function compactDateTime(date, time) { return `${compactDate(date)}T${time.replace(':', '')}00`; }
-
-function makeCalendar() {
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Keli//Course Notice Calendar//ZH-CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-  events.forEach((event, index) => {
-    if (!event.title.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) return;
-    const uid = `${Date.now()}-${index}-${Math.random().toString(36).slice(2)}@keli.local`;
-    lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${stamp}`, `SUMMARY:${escapeIcs(event.title.trim())}`);
-    if (event.time) {
-      const start = new Date(`${event.date}T${event.time}:00`);
-      if (Number.isNaN(start.getTime())) return;
-      const end = new Date(start.getTime() + 60 * 60 * 1000);
-      const endDate = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
-      const endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
-      lines.push(`DTSTART:${compactDateTime(event.date, event.time)}`, `DTEND:${compactDateTime(endDate, endTime)}`);
-    } else {
-      const next = new Date(`${event.date}T00:00:00`);
-      next.setDate(next.getDate() + 1);
-      lines.push(`DTSTART;VALUE=DATE:${compactDate(event.date)}`, `DTEND;VALUE=DATE:${compactDate(toDateInput(next))}`);
+  function updateRowState(row, event) {
+    const past = isPastEvent(event, new Date());
+    const state = row.querySelector('.event-state');
+    row.classList.toggle('is-edited', Boolean(event.edited) && !past);
+    row.classList.toggle('is-past', past);
+    if (state) {
+      state.textContent = past ? '日期已过，请核对' : event.edited ? '已手动校正' : '请核对';
     }
-    lines.push('END:VEVENT');
-  });
-  lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
-}
+  }
 
-downloadButton.addEventListener('click', () => {
-  if (events.length === 0) return;
-  const calendar = makeCalendar();
-  const blob = new Blob([calendar], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'course-events.ics';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-});
+  function updateResultStatus() {
+    const valid = events.filter(eventIsValid).length;
+    const edited = events.filter((event) => event.edited).length;
+    const parts = [`${events.length} 个事项`];
+    if (edited) parts.push(`${edited} 项已手动校正`);
+    if (valid !== events.length) parts.push(`${events.length - valid} 项还需补全`);
+    if (!edited && valid === events.length) parts.push('每个字段都可以直接修改');
+    if (resultStatus) resultStatus.textContent = parts.join(' · ');
+    eventCount.textContent = `${events.length} 项`;
+    downloadButton.disabled = valid === 0;
+  }
+
+  function createEventField(labelText, inputElement, extraClass = '') {
+    const label = document.createElement('label');
+    label.className = `event-field ${extraClass}`.trim();
+    const caption = document.createElement('span');
+    caption.textContent = labelText;
+    label.append(caption, inputElement);
+    return label;
+  }
+
+  function renderEvents() {
+    eventsContainer.replaceChildren();
+    events.forEach((event, index) => {
+      const row = document.createElement('article');
+      row.className = 'event-row';
+
+      const top = document.createElement('div');
+      top.className = 'event-row-top';
+      const number = document.createElement('span');
+      number.className = 'event-index';
+      number.textContent = `事项 ${index + 1}`;
+      const state = document.createElement('span');
+      state.className = 'event-state';
+      state.textContent = '请核对';
+      top.append(number, state);
+
+      const fields = document.createElement('div');
+      fields.className = 'event-fields';
+      const title = makeField('text', event.title, '事项名称');
+      title.maxLength = 120;
+      title.placeholder = '例如：提交实验报告';
+      const date = makeField('date', event.date, '事项日期');
+      const time = makeField('time', event.time, '事项时间（可选）');
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove-button';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `删除${event.title || '事项'}`);
+
+      const markEdited = (field) => {
+        event[field] = field === 'title' ? title.value : field === 'date' ? date.value : time.value;
+        event.edited = true;
+        updateRowState(row, event);
+        updateResultStatus();
+        hideDownloadFeedback();
+      };
+      title.addEventListener('input', () => markEdited('title'));
+      date.addEventListener('input', () => markEdited('date'));
+      time.addEventListener('input', () => markEdited('time'));
+      remove.addEventListener('click', () => {
+        events.splice(index, 1);
+        renderEvents();
+        hideDownloadFeedback();
+      });
+
+      fields.append(
+        createEventField('事项名称', title, 'event-field-title'),
+        createEventField('日期', date, 'event-field-date'),
+        createEventField('时间（可空）', time, 'event-field-time'),
+        remove
+      );
+
+      const source = document.createElement('p');
+      source.className = 'event-source';
+      if (event.source) {
+        const original = document.createElement('span');
+        original.textContent = `原文：${event.source}`;
+        source.append(original);
+        if (event.dateLabel) {
+          const note = document.createElement('span');
+          note.className = 'event-date-note';
+          note.textContent = ` · ${event.dateLabel}`;
+          source.append(note);
+        }
+      } else {
+        source.textContent = '手动添加的事项，请补全名称和日期。';
+      }
+
+      row.append(top, fields, source);
+      updateRowState(row, event);
+      eventsContainer.append(row);
+    });
+    updateResultStatus();
+  }
+
+  function showUnmatched(lines) {
+    unmatchedList.replaceChildren();
+    lines.forEach((line) => {
+      const item = document.createElement('li');
+      item.textContent = line;
+      unmatchedList.append(item);
+    });
+    unmatchedPanel.hidden = lines.length === 0;
+  }
+
+  function parseCurrentNotice({ scroll = true } = {}) {
+    if (!input.value.trim()) {
+      input.focus();
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    input.removeAttribute('aria-invalid');
+    const result = parseNotice(input.value, new Date());
+    events = result.parsed.map((event) => ({ ...event, edited: false }));
+    renderEvents();
+    showUnmatched(result.unmatched);
+    resultPanel.hidden = false;
+    hideDownloadFeedback();
+    if (scroll) resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function runDemo() {
+    input.value = sampleNotice;
+    input.removeAttribute('aria-invalid');
+    parseCurrentNotice();
+  }
+
+  sampleButton.addEventListener('click', runDemo);
+  if (heroDemoButton) heroDemoButton.addEventListener('click', runDemo);
+  parseButton.addEventListener('click', () => parseCurrentNotice());
+  input.addEventListener('input', () => {
+    input.removeAttribute('aria-invalid');
+  });
+
+  document.querySelector('#add-button').addEventListener('click', () => {
+    events.push({
+      title: '',
+      date: toDateInput(new Date()),
+      time: '',
+      source: '',
+      dateLabel: '',
+      relativeDate: false,
+      edited: true
+    });
+    renderEvents();
+    hideDownloadFeedback();
+    const titleField = eventsContainer.lastElementChild?.querySelector('input');
+    titleField?.focus();
+  });
+
+  if (reminderSelect) {
+    reminderSelect.addEventListener('change', hideDownloadFeedback);
+  }
+
+  downloadButton.addEventListener('click', () => {
+    const validEvents = events.filter(eventIsValid);
+    if (validEvents.length === 0) return;
+    const reminders = reminderSelect ? reminderSelect.value : '1d,1h';
+    const calendar = generateCalendar(validEvents, { reminders, now: new Date() });
+    const blob = new Blob([calendar], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'keli-reminders.ics';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+    const reminderLabel = reminderSelect ? reminderSelect.options[reminderSelect.selectedIndex].textContent : '提前 1 天 + 1 小时';
+    if (downloadDetail) {
+      downloadDetail.textContent = reminders === 'none'
+        ? `${validEvents.length} 个事项已写入日历文件，本次未设置提醒。`
+        : `${validEvents.length} 个事项已写入日历文件，提醒：${reminderLabel}。`;
+    }
+    if (downloadSuccess) {
+      downloadSuccess.hidden = false;
+      if (importGuide) importGuide.open = true;
+      downloadSuccess.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+
+  if (new URLSearchParams(window.location.search).get('demo') === '1') {
+    runDemo();
+  }
+})();

@@ -480,9 +480,9 @@ async function analyzeFiles() {
   }
 }
 
-document.querySelector('#sample-button').addEventListener('click', () => {
+document.querySelector('#sample-button').addEventListener('click', async () => {
   assignmentInput.value = sampleAssignment;
-  assignmentInput.focus();
+  await analyzeFiles();
 });
 
 document.querySelector('#requirement-file-button').addEventListener('click', () => requirementFileInput.click());
@@ -523,6 +523,11 @@ submissionFolderInput.addEventListener('change', () => {
   submissionFolderInput.value = '';
 });
 analyzeButton.addEventListener('click', analyzeFiles);
+
+if (new URLSearchParams(window.location.search).get('demo') === '1') {
+  assignmentInput.value = sampleAssignment;
+  analyzeFiles();
+}
 
 function addItem() {
   const field = document.querySelector('#manual-item');

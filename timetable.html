@@ -4,24 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="在浏览器本地识别课表截图，校对课程后导出日历。">
+  <meta name="description" content="在浏览器本地识别课表截图，人工校对课程、周次、节次和教室后导出日历。图片不上传、不保存。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>截图导入课表 - 课历</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="timetable.css">
 </head>
-<body>
+<body class="timetable-page">
   <main class="shell timetable-page">
     <header class="topbar">
       <a class="brand" href="index.html" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
-      <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+      <nav class="nav-links" aria-label="工具">
+        <a class="nav-link" href="index.html">通知变日历</a>
+        <a class="nav-link is-current" href="timetable.html" aria-current="page">截图导课表</a>
+        <a class="nav-link" href="assignment.html">作业要求核对</a>
+      </nav>
       <span class="privacy"><span class="privacy-dot"></span>图片仅在本机识别</span>
     </header>
 
     <section class="intro" aria-labelledby="page-title">
-      <div class="eyebrow">课表导入实验版</div>
+      <div class="eyebrow">课表截图 → 手机日历 · 测试中</div>
       <h1 id="page-title">把课表截图变成日历</h1>
-      <p>上传教务系统课表截图，检查识别出的课程，再导入手机或电脑日历。</p>
+      <p>上传教务系统课表截图，逐项核对识别出的课程、周次、节次和教室，再导入手机或电脑日历。</p>
+      <div class="trust-pills" aria-label="使用说明">
+        <span class="trust-pill">图片只在本机识别</span>
+        <span class="trust-pill">识别后可逐项修改</span>
+        <span class="trust-pill">图片不上传、不保存</span>
+      </div>
     </section>
 
     <section class="workspace" aria-label="课表截图导入工具">
@@ -43,7 +52,7 @@
             <button class="text-button" id="remove-image" type="button">移除图片</button>
           </div>
         </div>
-        <p class="privacy-note">图片只在本机识别，不会上传或保存。课程和作息设置会自动保存在这台设备的浏览器中；可随时清除。</p>
+        <p class="privacy-note">图片只在本机识别，不会上传或保存。课程草稿和作息设置仅保存在当前浏览器，可随时清除。</p>
         <div class="timetable-actions">
           <span class="progress-label" id="ocr-status" role="status" aria-live="polite">等待选择图片</span>
           <button class="primary-button" id="recognize-button" type="button" disabled>识别课表 <span aria-hidden="true">→</span></button>
@@ -58,7 +67,7 @@
           <label class="setting-field">
             <span>第 1 周周一日期</span>
             <input id="term-start" type="date">
-            <small>按教务系统显示的学期周次填写，日期必须是周一。</small>
+            <small>填教务系统第 1 周的周一日期，例如 2026 年 9 月 7 日。日期必须是周一。</small>
           </label>
           <label class="setting-field period-field">
             <span>每节课的起止时间</span>
@@ -101,7 +110,7 @@
 
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
-      <span>实验版：仅支持清晰、带星期标题的课表截图。OCR 结果必须人工核对；暂不保证适配所有学校的版式。</span>
+      <span>课表导入仍在持续适配中：目前更适合清晰、带星期标题的课表截图。OCR 结果必须人工核对，暂不保证适配所有学校版式。</span>
     </footer>
   </main>
   <script src="timetable.js" defer></script>
