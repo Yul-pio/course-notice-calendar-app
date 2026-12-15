@@ -85,22 +85,24 @@
             <div class="guide-check-item"><span>✓</span><p><strong>格式与大小</strong>支持 PNG、JPG、WebP，不超过 20 MB。</p></div>
           </div>
 
-          <h3>第二步：填写学期和作息</h3>
+          <h3>第二步：上传识别，先整理成一张完整课表</h3>
           <ol class="guide-steps">
-            <li><div><strong>填写“第 1 周周一日期”</strong><p>看教务系统显示的第 1 周从哪一天开始，填写那一周的<strong>星期一</strong>。例如教务系统第 1 周从 2026 年 9 月 7 日开始，就填 <code>2026-09-07</code>。</p></div></li>
+            <li><div><strong>选择截图并点击“识别并整理整张表”</strong><p>OCR 会在当前浏览器本地识别，图片不会上传或保存。表格版式较复杂时，页面会自动用增强模式再试一次。</p></div></li>
+            <li><div><strong>先通读整张表</strong><p>所有课程会先汇总成一张可编辑表格，包含：课程、星期、周次、起始节、结束节、教室。手机上可以左右滑动查看完整表格。</p></div></li>
+            <li><div><strong>重点检查标黄项</strong><p>“待确认课程”、周次为空或格式不对、节次不合理的行会标成黄色。课程名、星期、周次、节次和教室都能直接在表格里改。</p></div></li>
+            <li><div><strong>检查周次与节次格式</strong><p>周次支持 <code>1-8,10-14</code>、<code>1-16单周</code>、<code>2-16双周</code>；节次使用数字，例如第 1 节到第 2 节填 <code>1</code> 和 <code>2</code>。</p></div></li>
+            <li><div><strong>缺课就手动补一行</strong><p>OCR 可能因为文字太小、颜色太浅或表格被截断而漏课。点“手动添加一行”，对照截图补齐即可。</p></div></li>
+          </ol>
+          <div class="guide-callout is-info"><strong>新的操作顺序：</strong>先让工具把所有课程整理完整，再由你人工核对整张表；确认课程没错以后，再到下一步填写第 1 周周一日期和每节课时间。</div>
+
+          <h3>第三步：填写学期作息并导出</h3>
+          <ol class="guide-steps">
+            <li><div><strong>填写“第 1 周周一日期”</strong><p>看教务系统显示的第 1 周从哪一天开始，填写那一周的<strong>星期一</strong>。例如第 1 周从 2026 年 9 月 7 日开始，就填 <code>2026-09-07</code>。</p></div></li>
             <li><div><strong>填写每节课的真实时间</strong><p>每行一节，格式是“节次=开始-结束”，例如：</p><pre class="guide-code">1=08:00-08:45
 2=08:55-09:40
 3=10:00-10:45
-4=10:55-11:40</pre><p>至少要把你课程里用到的开始节次和结束节次填完整。</p></div></li>
-          </ol>
-
-          <h3>第三步：上传并核对识别结果</h3>
-          <ol class="guide-steps">
-            <li><div><strong>选择截图并点击“识别课表”</strong><p>OCR 识别在当前浏览器本地进行，图片不会上传或保存。</p></div></li>
-            <li><div><strong>逐条核对课程</strong><p>重点检查：课程名、星期、周次、开始节次、结束节次、教室。课程名出现“待确认课程”时一定要手动改。</p></div></li>
-            <li><div><strong>检查周次格式</strong><p>周次支持 <code>1-8,10-14</code>、<code>1-16单周</code>、<code>2-16双周</code> 这类写法；如果学校课表写的是单双周，请确认没有填反。</p></div></li>
-            <li><div><strong>缺课就手动补</strong><p>OCR 可能因为合并单元格、颜色太浅或字太小漏课。点“手动添加课程”，对照截图补齐即可。</p></div></li>
-            <li><div><strong>勾选确认并下载</strong><p>确认课程、周次、节次、日期和作息都核对完后，勾选“我已核对”，再下载 <strong>course-timetable.ics</strong>。</p></div></li>
+4=10:55-11:40</pre><p>至少要把课程里用到的开始节次和结束节次填完整。</p></div></li>
+            <li><div><strong>确认整张表并下载</strong><p>确认没有“待确认课程”和标黄项后，勾选“我已对照截图核对整张表”，再下载 <strong>course-timetable.ics</strong>。如果提示时间冲突或重复记录，请先回到表格修正。</p></div></li>
           </ol>
           <div class="guide-callout is-warning"><strong>不同学校课表版式差异很大。</strong>OCR 只是初稿，不能保证每张截图都完全识别。导出前请对照原截图逐条检查，尤其是单双周、课程节次和教室。</div>
           <div class="guide-actions"><a class="primary-button" href="timetable.html">去导入我的课表 <span aria-hidden="true">→</span></a></div>

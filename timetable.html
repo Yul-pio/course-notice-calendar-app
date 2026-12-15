@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="课历课表截图导入：在浏览器本地识别课程、周次、节次和教室，人工校对后导出日历。图片不上传、不保存。">
+  <meta name="description" content="课历课表截图导入：在浏览器本地识别课程、周次、节次和教室，先整理成一张可编辑课表，人工核对后导出日历。图片不上传、不保存。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="课历">
   <meta property="og:title" content="课历｜课表截图转日历">
-  <meta property="og:description" content="上传教务课表截图，核对后导出到手机日历。图片只在本机识别。">
+  <meta property="og:description" content="上传教务课表截图，先自动整理成完整表格，再核对并导出到手机日历。图片只在本机识别。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>课历｜课表截图转日历</title>
   <link rel="stylesheet" href="styles.css">
@@ -30,11 +30,11 @@
     <section class="intro" aria-labelledby="page-title">
       <div class="eyebrow">课表截图 → 手机日历 · 测试中</div>
       <h1 id="page-title">把课表截图变成日历</h1>
-      <p>上传教务系统课表截图，逐项核对识别出的课程、周次、节次和教室，再导入手机或电脑日历。</p>
+      <p>上传教务系统课表截图，先自动整理成一张完整课表，再逐项人工核对，最后导入手机或电脑日历。</p>
       <div class="trust-pills" aria-label="使用说明">
         <span class="trust-pill">图片只在本机识别</span>
-        <span class="trust-pill">识别后可逐项修改</span>
-        <span class="trust-pill">图片不上传、不保存</span>
+        <span class="trust-pill">先整理成整张表</span>
+        <span class="trust-pill">可批量核对修改</span>
       </div>
       <div><a class="guide-pill-link" href="guide.html#import-timetable">第一次导入课表？先看完整图文教程 <span aria-hidden="true">→</span></a></div>
     </section>
@@ -47,7 +47,7 @@
         <label class="upload-box" for="timetable-image">
           <span class="upload-icon" aria-hidden="true">↑</span>
           <strong>点击选择课表图片</strong>
-          <span>支持 PNG、JPG、WebP，建议包含星期标题和完整课程表格</span>
+          <span>支持 PNG、JPG、WebP，建议包含完整课程表格和清晰文字</span>
           <input id="timetable-image" type="file" accept="image/png,image/jpeg,image/webp">
         </label>
         <div class="image-preview" id="image-preview" hidden>
@@ -61,13 +61,39 @@
         <p class="privacy-note">图片只在本机识别，不会上传或保存。课程草稿和作息设置仅保存在当前浏览器，可随时清除。</p>
         <div class="timetable-actions">
           <span class="progress-label" id="ocr-status" role="status" aria-live="polite">等待选择图片</span>
-          <button class="primary-button" id="recognize-button" type="button" disabled>识别课表 <span aria-hidden="true">→</span></button>
+          <button class="primary-button" id="recognize-button" type="button" disabled>识别并整理整张表 <span aria-hidden="true">→</span></button>
         </div>
+      </div>
+
+      <div class="panel timetable-results" id="course-panel" hidden>
+        <div class="panel-heading">
+          <div><span class="step">02</span><h2>先核对整张课表</h2></div>
+          <span class="count" id="course-count">0 条记录</span>
+        </div>
+        <p class="hint timetable-hint">已自动整理成一张可编辑课表。先从上到下通读一遍，再修改标黄的课程名、周次或节次；手机上可左右滑动查看完整表格。</p>
+        <div class="course-list" id="course-list"></div>
+        <div class="review-summary" id="review-summary" role="status" aria-live="polite"></div>
+        <details class="ocr-details">
+          <summary>查看 OCR 原文</summary>
+          <pre id="ocr-text"></pre>
+        </details>
+        <div class="result-footer">
+          <button class="secondary-button" id="add-course" type="button">＋ 手动添加一行</button>
+          <div class="export-controls">
+            <label class="review-confirmation">
+              <input id="review-confirmed" type="checkbox">
+              <span>我已对照截图核对整张表：课程、星期、周次、节次、教室均正确</span>
+            </label>
+            <button class="primary-button" id="download-timetable" type="button" disabled>下载日历文件 <span aria-hidden="true">↓</span></button>
+          </div>
+        </div>
+        <p class="export-note">没有“待确认课程”和标黄项后才能导出；导出前还需要在下一步填写第 1 周周一日期和每节课时间。</p>
       </div>
 
       <div class="panel settings-panel">
         <div class="panel-heading">
-          <div><span class="step">02</span><h2>设置学期和上课时间</h2></div>
+          <div><span class="step">03</span><h2>最后设置学期和作息</h2></div>
+          <span class="count">用于生成具体日期</span>
         </div>
         <div class="setting-grid">
           <label class="setting-field">
@@ -81,31 +107,6 @@
             <small>请按本校作息填写。截图里的“01-02节”会用第 1 节开始、第 2 节结束的时间。</small>
           </label>
         </div>
-      </div>
-
-      <div class="panel timetable-results" id="course-panel" hidden>
-        <div class="panel-heading">
-          <div><span class="step">03</span><h2>核对识别结果</h2></div>
-          <span class="count" id="course-count">0 条记录</span>
-        </div>
-        <p class="hint timetable-hint">识别可能出错，尤其是课程名、单双周和节次。显示“待确认课程”代表名称未能可靠识别；请逐项对照截图后再导出。</p>
-        <div class="course-list" id="course-list"></div>
-        <div class="review-summary" id="review-summary" role="status" aria-live="polite"></div>
-        <details class="ocr-details">
-          <summary>查看 OCR 原文</summary>
-          <pre id="ocr-text"></pre>
-        </details>
-        <div class="result-footer">
-          <button class="secondary-button" id="add-course" type="button">＋ 手动添加课程</button>
-          <div class="export-controls">
-            <label class="review-confirmation">
-              <input id="review-confirmed" type="checkbox">
-              <span>我已核对课程、周次、节次、日期、作息和提示</span>
-            </label>
-            <button class="primary-button" id="download-timetable" type="button" disabled>下载日历文件 <span aria-hidden="true">↓</span></button>
-          </div>
-        </div>
-        <p class="export-note">导出前需填写周一日期和每个课程使用到的节次时间；周次支持 1-8,10-14、单周和双周格式。</p>
       </div>
       <div class="error-box" id="timetable-error" role="alert" hidden></div>
       <div class="draft-actions">
@@ -131,7 +132,7 @@
 
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
-      <span>课表导入仍在持续适配中：目前更适合清晰、带星期标题的课表截图。OCR 结果必须人工核对，暂不保证适配所有学校版式。</span>
+      <span>课表导入仍在持续适配中：OCR 会先自动整理课程表，结果必须人工核对；不同学校版式差异较大，暂不保证完全无误。</span>
     </footer>
   </main>
   <script src="contact.js" defer></script>

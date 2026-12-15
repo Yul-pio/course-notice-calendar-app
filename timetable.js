@@ -1,4 +1,4 @@
-import { normalizeText, parseScheduleLines, getCourseWeeks, parsePeriodTimes, extractTextLines } from './timetable-parser.mjs';
+import { normalizeText, parseScheduleLines, getCourseWeeks, parsePeriodTimes, extractTextLines, scoreParsedCourses } from './timetable-parser.mjs';
 
 const imageInput = document.querySelector('#timetable-image');
 const preview = document.querySelector('#image-preview');
@@ -40,15 +40,70 @@ function createCourseId() {
   return crypto.randomUUID();
 }
 
+function sectionsAreInvalid(course) {
+  return !Number.isInteger(course.sectionStart) || !Number.isInteger(course.sectionEnd) ||
+    course.sectionStart < 1 || course.sectionEnd < course.sectionStart || course.sectionEnd > 20;
+}
+
+function courseHasBasicIssue(course) {
+  return !course.name.trim() || course.name.trim() === '待确认课程' || !getCourseWeeks(course).length || sectionsAreInvalid(course);
+}
+
+function updateCourseRowIssues(row, course) {
+  row.classList.toggle('needs-review', !course.name.trim() || course.name.trim() === '待确认课程');
+  row.classList.toggle('weeks-invalid', !getCourseWeeks(course).length);
+  row.classList.toggle('sections-invalid', sectionsAreInvalid(course));
+}
+
+function refreshCourseCount() {
+  if (!courses.length) {
+    courseCount.textContent = '0 条记录';
+    return;
+  }
+  const flagged = courses.filter(courseHasBasicIssue).length;
+  courseCount.textContent = flagged
+    ? `${courses.length} 条记录 · ${flagged} 条待重点核对`
+    : `${courses.length} 条记录 · 字段已填完整`;
+}
+
 function renderCourses() {
   courses.forEach((course) => { if (!course.id) course.id = createCourseId(); });
-  courseList.replaceChildren();
+  const wrapper = document.createElement('div');
+  wrapper.className = 'course-table-wrap';
+  const table = document.createElement('table');
+  table.className = 'course-table';
+
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  ['序号', '课程', '星期', '周次', '起始节', '结束节', '教室', '操作'].forEach((label) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = label;
+    headRow.append(th);
+  });
+  thead.append(headRow);
+
+  const tbody = document.createElement('tbody');
   courses.forEach((course, index) => {
-    const row = document.createElement('div');
+    const row = document.createElement('tr');
     row.className = 'course-row';
-    if (course.name === '待确认课程') row.classList.add('needs-review');
+
+    const indexCell = document.createElement('td');
+    indexCell.className = 'course-index-cell';
+    const indexBadge = document.createElement('span');
+    indexBadge.className = 'course-index';
+    indexBadge.textContent = index + 1;
+    const flag = document.createElement('span');
+    flag.className = 'course-row-flag';
+    flag.textContent = '!';
+    flag.title = '这一行有需要重点核对的内容';
+    indexCell.append(indexBadge, flag);
+
     const name = makeCourseField('课程名称', 'text', course.name);
+    name.className = 'course-input course-name-input';
+    name.placeholder = '输入课程名称';
     const day = document.createElement('select');
+    day.className = 'course-select';
     day.setAttribute('aria-label', '上课星期');
     weekdays.forEach((label, value) => {
       const option = document.createElement('option');
@@ -58,24 +113,35 @@ function renderCourses() {
     });
     day.value = String(course.day);
     const weeks = makeCourseField('周次（例：1-8,10-14）', 'text', course.weeks);
+    weeks.className = 'course-input course-weeks-input';
+    weeks.placeholder = '如 1-13 或 1-16单周';
     const sectionStart = makeCourseField('起始节次', 'number', course.sectionStart);
+    sectionStart.className = 'course-input course-period-input';
     sectionStart.min = '1';
     sectionStart.max = '20';
     const sectionEnd = makeCourseField('结束节次', 'number', course.sectionEnd);
+    sectionEnd.className = 'course-input course-period-input';
     sectionEnd.min = '1';
     sectionEnd.max = '20';
     const room = makeCourseField('教室（可选）', 'text', course.room);
+    room.className = 'course-input course-room-input';
+    room.placeholder = '如 崇智楼506';
+
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.className = 'remove-button';
+    remove.className = 'table-remove';
     remove.textContent = '×';
     remove.setAttribute('aria-label', `删除${course.name || '课程'}`);
+
     [name, weeks, sectionStart, sectionEnd, room].forEach((field, fieldIndex) => {
       field.addEventListener('input', () => {
         const keys = ['name', 'weeks', 'sectionStart', 'sectionEnd', 'room'];
-        courses[index][keys[fieldIndex]] = field.type === 'number' ? Number(field.value) : field.value;
-        if (fieldIndex === 0) row.classList.toggle('needs-review', field.value.trim() === '待确认课程');
+        const key = keys[fieldIndex];
+        courses[index][key] = field.type === 'number' ? Number(field.value) : field.value;
+        if (fieldIndex >= 1) courses[index].provisional = false;
+        updateCourseRowIssues(row, courses[index]);
         reviewConfirmed.checked = false;
+        refreshCourseCount();
         updateReviewSummary();
         updateExportAvailability();
         saveDraft();
@@ -93,19 +159,25 @@ function renderCourses() {
       reviewConfirmed.checked = false;
       renderCourses();
     });
-    row.append(
-      makeLabeledField('课程', name),
-      makeLabeledField('星期', day),
-      makeLabeledField('周次', weeks),
-      makeLabeledField('起始节', sectionStart),
-      makeLabeledField('结束节', sectionEnd),
-      makeLabeledField('教室', room),
-      remove
-    );
-    courseList.append(row);
+
+    const makeCell = (field) => {
+      const cell = document.createElement('td');
+      cell.append(field);
+      return cell;
+    };
+    const actionCell = document.createElement('td');
+    actionCell.append(remove);
+
+    row.append(indexCell, makeCell(name), makeCell(day), makeCell(weeks), makeCell(sectionStart), makeCell(sectionEnd), makeCell(room), actionCell);
+    updateCourseRowIssues(row, course);
+    tbody.append(row);
   });
-  courseCount.textContent = `${courses.length} 条记录`;
+
+  table.append(thead, tbody);
+  wrapper.append(table);
+  courseList.replaceChildren(wrapper);
   coursePanel.hidden = false;
+  refreshCourseCount();
   updateReviewSummary();
   updateExportAvailability();
   saveDraft();
@@ -119,18 +191,11 @@ function makeCourseField(label, type, value) {
   if (type === 'text') field.maxLength = 100;
   return field;
 }
-
-function makeLabeledField(label, field) {
-  const wrapper = document.createElement('label');
-  wrapper.append(document.createTextNode(label), field);
-  return wrapper;
-}
-
 function isExportReady() {
   if (!reviewConfirmed.checked || !courses.length || !termStartInput.value) return false;
   const firstMonday = new Date(`${termStartInput.value}T00:00:00`);
   if (Number.isNaN(firstMonday.getTime()) || firstMonday.getDay() !== 1) return false;
-  const periods = parsePeriodTimes();
+  const periods = parsePeriodTimes(periodTimesInput.value);
   return courses.every((course) => {
     const weeks = getCourseWeeks(course);
     return course.name.trim() && course.name.trim() !== '待确认课程' && weeks.length && course.sectionStart > 0 &&
@@ -141,7 +206,7 @@ function isExportReady() {
 
 function getCourseWarnings() {
   const warnings = [];
-  const periods = parsePeriodTimes();
+  const periods = parsePeriodTimes(periodTimesInput.value);
   const uncertain = courses.filter((course) => course.name.trim() === '待确认课程').length;
   if (uncertain) warnings.push(`${uncertain} 条课程名称尚未确认，请按截图补全`);
   const incomplete = courses.filter((course) => !course.name.trim() ||
@@ -213,9 +278,10 @@ function getCourseWarnings() {
 }
 
 function updateReviewSummary() {
+  refreshCourseCount();
   if (!courses.length) {
     reviewSummary.classList.remove('has-warnings');
-    reviewSummary.textContent = '还没有课程记录。可以点击“手动添加课程”逐门录入，或换一张更清晰的完整课表截图后重试。';
+    reviewSummary.textContent = '还没有课程记录。可以点击“手动添加一行”逐门录入，或换一张更清晰的完整课表截图后重试。';
     return;
   }
   const warnings = getCourseWarnings();
@@ -234,8 +300,8 @@ function saveDraft() {
     version: 1,
     termStart: termStartInput.value,
     periodTimes: periodTimesInput.value,
-    courses: courses.map(({ id, name, day, weeks, sectionStart, sectionEnd, room }) => ({
-      id, name, day, weeks, sectionStart, sectionEnd, room
+    courses: courses.map(({ id, name, day, weeks, sectionStart, sectionEnd, room, provisional }) => ({
+      id, name, day, weeks, sectionStart, sectionEnd, room, provisional: Boolean(provisional)
     }))
   };
   try {
@@ -306,7 +372,7 @@ function loadOcrScript() {
   });
 }
 
-async function prepareImage(file) {
+async function prepareImage(file, { contrast = false } = {}) {
   const image = await createImageBitmap(file);
   const longEdge = Math.max(image.width, image.height);
   const scale = Math.min(2, Math.max(0.85, 3400 / longEdge));
@@ -316,9 +382,17 @@ async function prepareImage(file) {
   const context = canvas.getContext('2d');
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
+  if (contrast) context.filter = 'grayscale(1) contrast(1.35)';
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  context.filter = 'none';
   image.close();
   return canvas;
+}
+
+function shouldRetryOcr(parsedCourses) {
+  if (!parsedCourses.length) return true;
+  const flagged = parsedCourses.filter((course) => course.name === '待确认课程' || !getCourseWeeks(course).length).length;
+  return parsedCourses.length < 4 || flagged >= Math.ceil(parsedCourses.length / 2);
 }
 
 imageInput.addEventListener('change', () => {
@@ -379,14 +453,27 @@ recognizeButton.addEventListener('click', async () => {
       }
     });
     await worker.setParameters({ tessedit_pageseg_mode: window.Tesseract.PSM.AUTO });
-    const ocrImage = await prepareImage(selectedFile);
-    const { data } = await worker.recognize(ocrImage, {}, { text: true, blocks: true });
-    ocrText.textContent = data.text || '未识别到文字';
-    const lines = extractTextLines(data);
-    courses = parseScheduleLines(lines);
+    const firstImage = await prepareImage(selectedFile);
+    const firstPass = await worker.recognize(firstImage, {}, { text: true, blocks: true });
+    let bestData = firstPass.data;
+    let bestCourses = parseScheduleLines(extractTextLines(bestData));
+
+    if (shouldRetryOcr(bestCourses)) {
+      statusLabel.textContent = '第一次结果不完整，正在用增强模式再识别一次…';
+      const enhancedImage = await prepareImage(selectedFile, { contrast: true });
+      const secondPass = await worker.recognize(enhancedImage, {}, { text: true, blocks: true });
+      const secondCourses = parseScheduleLines(extractTextLines(secondPass.data));
+      if (scoreParsedCourses(secondCourses) > scoreParsedCourses(bestCourses)) {
+        bestCourses = secondCourses;
+        bestData = secondPass.data;
+      }
+    }
+
+    ocrText.textContent = bestData.text || '未识别到文字';
+    courses = bestCourses;
     if (!courses.length) {
       renderCourses();
-      showError('这张截图的表格版式比较复杂，暂时没有自动解析出课程。你可以换一张更清晰的完整课表截图重试，或直接点击“手动添加课程”继续录入。');
+      showError('这张截图的表格版式比较复杂，暂时没有自动解析出课程。你可以换一张更清晰的完整课表截图重试，或直接点击“手动添加一行”继续录入。');
       statusLabel.textContent = '识别完成，但需要手动补充';
       return;
     }
@@ -405,7 +492,10 @@ document.querySelector('#add-course').addEventListener('click', () => {
   courses.push({ id: createCourseId(), name: '', day: 0, weeks: '', sectionStart: 1, sectionEnd: 1, room: '' });
   reviewConfirmed.checked = false;
   renderCourses();
-  courseList.lastElementChild?.querySelector('input')?.focus();
+  const rows = courseList.querySelectorAll('.course-row');
+  const lastRow = rows[rows.length - 1];
+  lastRow?.scrollIntoView({ block: 'nearest' });
+  lastRow?.querySelector('input')?.focus();
 });
 
 termStartInput.addEventListener('input', () => {
@@ -453,7 +543,7 @@ function compactDate(date) {
 }
 
 function buildCalendar() {
-  const periods = parsePeriodTimes();
+  const periods = parsePeriodTimes(periodTimesInput.value);
   const firstMonday = new Date(`${termStartInput.value}T00:00:00`);
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = [

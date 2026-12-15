@@ -6,7 +6,8 @@ import {
   getCourseWeeks,
   parsePeriodTimes,
   extractTextLines,
-  parseScheduleLines
+  parseScheduleLines,
+  scoreParsedCourses
 } from '../timetable-parser.mjs';
 
 const word = (text, x0, x1, y0, y1) => ({ text, x0, x1, y0, y1 });
@@ -133,6 +134,12 @@ test('still recovers the grid from period rows when most weekday headers are dam
   assert.ok(courses.some((course) => course.day === 1 && course.sectionStart === 4));
 });
 
+test('scores complete courses higher than provisional or unreadable rows', () => {
+  const complete = { name: '高等数学', day: 0, weeks: '1-16', sectionStart: 1, sectionEnd: 2, room: '崇智楼506' };
+  const uncertain = { name: '待确认课程', day: 0, weeks: '', sectionStart: 1, sectionEnd: 1, room: '', provisional: true };
+  assert.ok(scoreParsedCourses([complete]) > scoreParsedCourses([uncertain]));
+  assert.ok(scoreParsedCourses([complete, complete]) > scoreParsedCourses([complete]));
+});
 test('extracts word boxes from Tesseract blocks output', () => {
   const words = extractTextLines({
     blocks: [{ paragraphs: [{ lines: [{ words: [

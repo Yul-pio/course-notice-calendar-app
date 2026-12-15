@@ -414,6 +414,22 @@ export function parseScheduleLines(ocrWords) {
   const { byDay } = buildScheduleColumns(ocrWords);
   return byDay.flatMap((lines, day) => parseCoursesForDay(lines, day));
 }
+export function scoreParsedCourses(courses) {
+  if (!Array.isArray(courses) || !courses.length) return -10000;
+  let score = 0;
+  for (const course of courses) {
+    const hasName = course.name && course.name !== '待确认课程';
+    const hasWeeks = getCourseWeeks(course).length > 0;
+    const hasSections = Number.isInteger(course.sectionStart) && Number.isInteger(course.sectionEnd) &&
+      course.sectionStart >= 1 && course.sectionEnd >= course.sectionStart && course.sectionEnd <= 20;
+    score += hasName ? 8 : -4;
+    score += hasWeeks ? 5 : -5;
+    score += hasSections ? 4 : -5;
+    if (course.room) score += 1;
+    if (course.provisional) score -= 3;
+  }
+  return score;
+}
 export function getCourseWeeks(course) {
   const spec = String(course.weeks || '').replace(/[\s()[\]（）【】]/g, '');
   const weekMode = /单周|单\)|\(单\)/.test(spec) ? '单周' : /双周|双\)|\(双\)/.test(spec) ? '双周' : '';
