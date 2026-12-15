@@ -15,6 +15,7 @@ const periodTimesInput = document.querySelector('#period-times');
 const ocrText = document.querySelector('#ocr-text');
 const reviewSummary = document.querySelector('#review-summary');
 const reviewConfirmed = document.querySelector('#review-confirmed');
+const exportBlocker = document.querySelector('#export-blocker');
 const draftStatus = document.querySelector('#draft-status');
 const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 const draftStorageKey = 'keli-timetable-draft-v1';
@@ -218,8 +219,10 @@ function getCourseWarnings() {
     if (course.sectionStart > 0) missingTimes.add(Number(course.sectionStart));
     if (course.sectionEnd > 0) missingTimes.add(Number(course.sectionEnd));
   });
-  const missingTimeCount = [...missingTimes].filter((section) => !periods.has(section)).length;
-  if (missingTimeCount) warnings.push(`${missingTimeCount} 个课程节次还没有填写上课时间`);
+  const missingSections = [...missingTimes].filter((section) => !periods.has(section)).sort((a, b) => a - b);
+  if (missingSections.length) {
+    warnings.push(`第 ${missingSections.join('、')} 节还没有填写有效时间（小时可写 8:00 或 08:00）`);
+  }
   const weekStart = termStartInput.value ? new Date(`${termStartInput.value}T00:00:00`) : null;
   if (!weekStart) warnings.push('尚未设置第 1 周周一日期');
   else if (Number.isNaN(weekStart.getTime()) || weekStart.getDay() !== 1) warnings.push('第 1 周日期需要选择周一');
@@ -291,8 +294,29 @@ function updateReviewSummary() {
     : '暂未发现明显的重复记录或时间冲突。仍请对照原课表核对，因为 OCR 可能漏课或认错课程。';
 }
 
+function getExportBlocker() {
+  if (!courses.length) return '还没有课程记录，请先识别或手动添加一行。';
+  const basicIssues = courses.filter(courseHasBasicIssue).length;
+  if (basicIssues) return `还有 ${basicIssues} 条课程存在标黄项，请先把标黄内容修正。`;
+  if (!termStartInput.value) return '请填写第 1 周周一日期。';
+  const weekStart = new Date(`${termStartInput.value}T00:00:00`);
+  if (Number.isNaN(weekStart.getTime()) || weekStart.getDay() !== 1) return '第 1 周日期需要选择周一。';
+  const periods = parsePeriodTimes(periodTimesInput.value);
+  const usedSections = new Set();
+  courses.forEach((course) => {
+    if (course.sectionStart > 0) usedSections.add(Number(course.sectionStart));
+    if (course.sectionEnd > 0) usedSections.add(Number(course.sectionEnd));
+  });
+  const missingSections = [...usedSections].filter((section) => !periods.has(section)).sort((a, b) => a - b);
+  if (missingSections.length) return `请补全第 ${missingSections.join('、')} 节的有效时间（例如 1=8:00-9:00）。`;
+  if (!reviewConfirmed.checked) return '表格无误后，请勾选“我已对照截图核对整张表”，再下载日历文件。';
+  return '';
+}
+
 function updateExportAvailability() {
-  downloadButton.disabled = !isExportReady();
+  const blocker = getExportBlocker();
+  downloadButton.disabled = Boolean(blocker);
+  if (exportBlocker) exportBlocker.textContent = blocker;
 }
 
 function saveDraft() {

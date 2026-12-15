@@ -172,6 +172,8 @@
 .ocr-details { margin-top: 14px; color: #667286; font-size: 12px; }
 .ocr-details summary { cursor: pointer; font-weight: 600; }
 .ocr-details pre { max-height: 220px; overflow: auto; padding: 12px; border-radius: 8px; background: #f7f8fb; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.export-blocker { margin: 9px 0 0; color: #99641d; font-size: 11.5px; font-weight: 650; line-height: 1.55; }
+.export-blocker:empty { display: none; }
 .export-note { margin: 12px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .error-box { padding: 12px 14px; border: 1px solid #f0c8cc; border-radius: 10px; color: #9c3d47; background: #fff4f5; font-size: 13px; line-height: 1.6; }
 .error-box[hidden] { display: none; }

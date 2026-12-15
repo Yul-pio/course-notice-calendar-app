@@ -456,11 +456,28 @@ export function getCourseWeeks(course) {
   return weeks;
 }
 
+function normalizeClock(hourText, minuteText) {
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
 export function parsePeriodTimes(value) {
   const periods = new Map();
-  for (const rawLine of String(value || '').split(/\n/)) {
-    const match = rawLine.trim().match(/^(\d{1,2})\s*=\s*((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)$/);
-    if (match && match[2] < match[3]) periods.set(Number(match[1]), { start: match[2], end: match[3] });
+  for (const rawLine of String(value || '').split(/\r?\n/)) {
+    const line = rawLine.trim()
+      .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 65248))
+      .replace(/[：]/g, ':')
+      .replace(/[－–—~～]/g, '-');
+    const match = line.match(/^(\d{1,2})\s*=\s*(\d{1,2}):(\d{1,2})\s*-\s*(\d{1,2}):(\d{1,2})$/);
+    if (!match) continue;
+    const period = Number(match[1]);
+    const start = normalizeClock(match[2], match[3]);
+    const end = normalizeClock(match[4], match[5]);
+    if (period >= 1 && period <= 20 && start && end && start < end) {
+      periods.set(period, { start, end });
+    }
   }
   return periods;
 }

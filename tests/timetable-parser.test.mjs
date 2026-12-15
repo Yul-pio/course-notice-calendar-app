@@ -99,11 +99,17 @@ test('supports odd, even and comma-separated week lists', () => {
   assert.deepEqual(getCourseWeeks({ weeks: '2-16双周' }), [2, 4, 6, 8, 10, 12, 14, 16]);
 });
 
-test('parses period time settings in the documented format', () => {
+test('parses period time settings and normalizes single-digit hours', () => {
   const periods = parsePeriodTimes('1=08:00-08:45\n2=08:55-09:40\nbad line');
   assert.deepEqual(periods.get(1), { start: '08:00', end: '08:45' });
   assert.deepEqual(periods.get(2), { start: '08:55', end: '09:40' });
   assert.equal(periods.size, 2);
+
+  const typed = parsePeriodTimes('1=8:00-9:00\n2=9:30-10:20\n3=10:30-11:10\n4=11:20-12:00\n5=14:30-15:10\n6=15:20-16:00');
+  assert.deepEqual(typed.get(1), { start: '08:00', end: '09:00' });
+  assert.deepEqual(typed.get(2), { start: '09:30', end: '10:20' });
+  assert.deepEqual(typed.get(6), { start: '15:20', end: '16:00' });
+  assert.equal(typed.size, 6);
 });
 
 test('parses real-style split week/period lines, infers missing columns and removes spanning duplicates', () => {

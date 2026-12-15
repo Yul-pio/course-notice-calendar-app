@@ -87,6 +87,7 @@
             <button class="primary-button" id="download-timetable" type="button" disabled>下载日历文件 <span aria-hidden="true">↓</span></button>
           </div>
         </div>
+        <p class="export-blocker" id="export-blocker" role="status" aria-live="polite"></p>
         <p class="export-note">没有“待确认课程”和标黄项后才能导出；导出前还需要在下一步填写第 1 周周一日期和每节课时间。</p>
       </div>
 
@@ -104,7 +105,7 @@
           <label class="setting-field period-field">
             <span>每节课的起止时间</span>
             <textarea id="period-times" rows="5" spellcheck="false" placeholder="每行一节，例如：&#10;1=08:00-08:45&#10;2=08:55-09:40&#10;3=10:00-10:45"></textarea>
-            <small>请按本校作息填写。截图里的“01-02节”会用第 1 节开始、第 2 节结束的时间。</small>
+            <small>小时写一位或两位都可以，例如 1=8:00-9:00 会自动整理为 08:00-09:00。截图里的“01-02节”会用第 1 节开始、第 2 节结束的时间。</small>
           </label>
         </div>
       </div>
