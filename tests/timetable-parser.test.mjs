@@ -87,6 +87,9 @@ test('parses bracketed week and period formats used by real exported timetables'
   assert.deepEqual(parsePeriodSpec('[01-02]节'), { sectionStart: 1, sectionEnd: 2 });
   assert.deepEqual(parsePeriodSpec('01-02-03]节'), { sectionStart: 1, sectionEnd: 3 });
   assert.deepEqual(parsePeriodSpec('[03-04-05]季'), { sectionStart: 3, sectionEnd: 5 });
+  assert.deepEqual(parseWeekSpec('1-13()[01-02-03%]'), { weeks: '1-13' });
+  assert.deepEqual(parsePeriodSpec('1-13()[01-02-03%]', { allowBareRange: true }), { sectionStart: 1, sectionEnd: 3 });
+  assert.deepEqual(parseWeekSpec('1-810-14(同)[01-02节]'), { weeks: '1-8,10-14' });
   assert.equal(parsePeriodSpec('2-15[周]'), null);
 });
 
@@ -134,6 +137,38 @@ test('still recovers the grid from period rows when most weekday headers are dam
   assert.ok(courses.some((course) => course.day === 1 && course.sectionStart === 4));
 });
 
+test('parses compact bracket timetable style with noisy weekday headers and inline week/period text', () => {
+  const words = [
+    word('是', 497, 516, 39, 59), word('期', 527, 547, 39, 58), word('二', 547, 561, 35, 67),
+    word('是', 740, 773, 35, 68), word('期', 773, 796, 39, 59), word('三', 795, 809, 35, 68),
+    word('期', 1021, 1040, 35, 68), word('四', 1039, 1057, 35, 68),
+    word('中', 1239, 1266, 39, 59), word('期', 1265, 1289, 35, 68), word('五', 1288, 1300, 39, 59),
+
+    word('体育III', 250, 360, 90, 112),
+    word('2-15(周)', 260, 345, 180, 200),
+    word('[01-02]节', 250, 350, 250, 272),
+
+    word('Python语言程序设计', 470, 625, 90, 112),
+    word('1-13()[01-02-03%]', 470, 625, 180, 200),
+    word('崇智楼506', 500, 590, 215, 237),
+
+    word('高等数学', 700, 800, 90, 112),
+    word('1-16(周)', 720, 800, 180, 200),
+    word('[03-04]节', 700, 810, 250, 272),
+
+    word('Web前端开发', 1180, 1320, 90, 112),
+    word('1-13(周)[01-02-03节]', 1180, 1330, 180, 200),
+    word('崇智楼502', 1190, 1280, 215, 237)
+  ];
+  const courses = parseScheduleLines(words);
+  assert.deepEqual(courses.map((c) => [c.day, c.name, c.weeks, c.sectionStart, c.sectionEnd]), [
+    [0, '体育III', '2-15', 1, 2],
+    [1, 'Python语言程序设计', '1-13', 1, 3],
+    [2, '高等数学', '1-16', 3, 4],
+    [4, 'Web前端开发', '1-13', 1, 3]
+  ]);
+  assert.equal(courses[1].room, '崇智楼506');
+});
 test('scores complete courses higher than provisional or unreadable rows', () => {
   const complete = { name: '高等数学', day: 0, weeks: '1-16', sectionStart: 1, sectionEnd: 2, room: '崇智楼506' };
   const uncertain = { name: '待确认课程', day: 0, weeks: '', sectionStart: 1, sectionEnd: 1, room: '', provisional: true };

@@ -3,8 +3,8 @@ const DAY_CHAR_TO_INDEX = { '一': 0, '二': 1, '三': 2, '四': 3, '五': 4, '�
 export function normalizeText(text) {
   return String(text || '')
     .replace(/\s+/g, '')
-    .replace(/[【（]/g, '[')
-    .replace(/[】）]/g, ']')
+    .replace(/[【（(]/g, '[')
+    .replace(/[】）)]/g, ']')
     .replace(/[－–—~～]/g, '-')
     .replace(/[，、]/g, ',');
 }
@@ -40,7 +40,7 @@ export function parsePeriodSpec(text, { allowBareRange = false } = {}) {
   if (!hasPeriodMarker && !allowBareRange) return null;
   const cleaned = compact.replace(/[oO]/g, '0').replace(/[Il|]/g, '1');
   const bareMatch = allowBareRange
-    ? (cleaned.match(/[\[\(]\s*(\d{1,2}(?:-\d{1,2}){1,3})\s*[\]\)]?/) || cleaned.match(/(\d{1,2}(?:-\d{1,2}){1,3})\s*[\]\)]/))
+    ? (cleaned.match(/[\[\(]\s*(\d{1,2}(?:-\d{1,2}){1,3})[^\d\u4e00-\u9fff]{0,4}[\]\)]?/) || cleaned.match(/(\d{1,2}(?:-\d{1,2}){1,3})[^\d\u4e00-\u9fff]{0,4}[\]\)]/))
     : null;
   const match = (hasPeriodMarker ? cleaned.match(/(\d{1,2}(?:-\d{1,2}){0,3})\s*[\]\)]?\s*[节季]/) : null) ||
     (hasPeriodMarker ? cleaned.match(/[节季]\s*[\[\(]?\s*(\d{1,2}(?:-\d{1,2}){0,3})/) : null) ||
@@ -55,8 +55,10 @@ export function parsePeriodSpec(text, { allowBareRange = false } = {}) {
 }
 
 export function parseWeekSpec(text) {
-  const compact = normalizeText(text).replace(/[oO]/g, '0').replace(/(\d{1,2})\.(\d{1,2})(?=\s*\[?\s*(?:周|同))/g, (_, start, end) => start + '-' + end);
-  const match = compact.match(/(\d{1,2}(?:-\d{1,2})?(?:,\d{1,2}(?:-\d{1,2})?)*)\s*(?:\[?\s*(?:单周|双周|周|同)\s*\]?|\[\])/);
+  let compact = normalizeText(text).replace(/[oO]/g, '0').replace(/(\d{1,2})\.(\d{1,2})(?=\s*\[?\s*(?:周|同))/g, (_, start, end) => start + '-' + end);
+  compact = compact.replace(/^(\d{1,2})-(\d{1,2})(\d{2})-(\d{1,2})(?=\s*\[?\s*(?:周|同))/, (whole, a, b, c, d) => Number(b) < Number(c) && Number(c) <= 52 ? `${a}-${b},${c}-${d}` : whole);
+  const match = compact.match(/^(\d{1,2}(?:-\d{1,2})?(?:,\d{1,2}(?:-\d{1,2})?)*)\s*(?:\[?\s*(?:单周|双周|周|同)\s*\]?|\[\])/) ||
+    compact.match(/^(\d{1,2}(?:-\d{1,2})?(?:,\d{1,2}(?:-\d{1,2})?)*)\s*\[[^\]]{0,3}\]/);
   if (!match) return null;
   const hasSingle = /单周|\(单\)|\[单\]/.test(compact);
   const hasDouble = /双周|\(双\)|\[双\]/.test(compact);
@@ -83,7 +85,7 @@ function cleanLineText(text) {
 function isMetadataLine(text) {
   const raw = cleanLineText(text);
   const compact = normalizeText(raw);
-  if (!compact || /^[\-_|｜=]+$/.test(compact)) return true;
+  if (!compact || /^[\-_|｜=]+$/.test(compact) || /^[\-_—–一.。·、]+$/.test(compact)) return true;
   if (parseWeekSpec(raw) || parsePeriodSpec(raw)) return true;
   if (/楼|室|馆|校区|教室|班[)）]?|学院|专业|年级/.test(compact)) return true;
   if (/^[Pp]$/.test(compact)) return true;
@@ -95,7 +97,13 @@ function titleCandidates(lines) {
   return lines
     .map((line) => cleanLineText(line.text))
     .filter((text) => text.length >= 2 && !isMetadataLine(text))
-    .filter((text) => /[\u4e00-\u9fffA-Za-z]/.test(text));
+    .filter((text) => /[\u4e00-\u9fffA-Za-z]/.test(text))
+    .filter((text) => {
+      if (/\d/.test(text) && /[\[\](){}%#|｜]/.test(text)) return false;
+      if (/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{5,12}$/.test(text)) return false;
+      if (/^[A-Za-z0-9]{1,5}$/.test(text) && !/^(Web|Python|Java|Excel|Word|PPT|CAD|SQL|AI|UI|UX|HTML|CSS|JS)$/i.test(text)) return false;
+      return true;
+    });
 }
 
 function getCourseTitle(lines) {
@@ -114,6 +122,9 @@ function getCourseTitle(lines) {
     return '待确认课程';
   }
   if (/^[A-Za-z0-9]{1,5}$/.test(title) && !/^(Web|Python|Java|Excel|Word|PPT|CAD|SQL|AI|UI|UX|HTML|CSS|JS)$/i.test(title)) {
+    return '待确认课程';
+  }
+  if (/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{5,12}$/.test(title)) {
     return '待确认课程';
   }
   return title || '待确认课程';
@@ -175,7 +186,7 @@ function groupWordsIntoRows(words) {
 
 function headerDayForWord(word, rowWords) {
   const compact = normalizeText(word.text).replace(/[|｜]/g, '');
-  const full = compact.match(/(?:星期|礼拜|周)([一二三四五六日天])/);
+  const full = compact.match(/(?:星期|礼拜|周|期)([一二三四五六日天])/);
   if (full) return { day: DAY_CHAR_TO_INDEX[full[1]], x: centerX(word), confidence: 3 };
   if (!/^[一二三四五六日天]$/.test(compact)) return null;
   const day = DAY_CHAR_TO_INDEX[compact];
@@ -183,11 +194,11 @@ function headerDayForWord(word, rowWords) {
   for (const other of rowWords) {
     if (other.x1 > word.x0 + 4) continue;
     if (word.x0 - other.x1 > 140) continue;
-    if (/^(?:星|星期|礼拜)/.test(normalizeText(other.text))) {
+    if (/^(?:星|星期|礼拜|是|期|中)$/.test(normalizeText(other.text).replace(/[|｜]/g, ''))) {
       startX = Math.min(startX, other.x0);
     }
   }
-  return { day, x: (startX + word.x1) / 2, confidence: 1 };
+  return { day, x: (startX + word.x1) / 2, confidence: 2 };
 }
 
 function fitGridFromAnchors(anchors, width) {
@@ -229,11 +240,15 @@ function clusterValues(points, tolerance) {
 function inferColumnGrid(words, rows) {
   const width = Math.max(...words.map((word) => word.x1), 1);
   const maxY = Math.max(...words.map((word) => word.y1), 1);
-  const headerCandidates = rows.filter((row) => row.words.some((word) => /星期|礼拜/.test(normalizeText(word.text))));
-  const headerRow = headerCandidates.sort((a, b) => {
-    const score = (row) => row.words.filter((word) => /星期|礼拜|^[一二三四五六日天]$/.test(normalizeText(word.text).replace(/[|｜]/g, ''))).length;
-    return score(b) - score(a);
-  })[0] || null;
+  const headerScore = (row) => row.words.reduce((total, word) => {
+    const compact = normalizeText(word.text).replace(/[|｜]/g, '');
+    if (/(?:星期|礼拜|周|期)[一二三四五六日天]/.test(compact)) return total + 5;
+    if (/^[一二三四五六日天]$/.test(compact)) return total + 3;
+    if (/期|星|礼拜/.test(compact)) return total + 1;
+    return total;
+  }, 0);
+  const headerCandidates = rows.filter((row) => row.cy < maxY * 0.35 && headerScore(row) >= 3);
+  const headerRow = headerCandidates.sort((a, b) => headerScore(b) - headerScore(a) || a.cy - b.cy)[0] || null;
 
   const anchors = new Map();
   if (headerRow) {
@@ -346,7 +361,7 @@ function parseCoursesForDay(lines, day) {
       weekSpec = findWeekSpec(trailingLines);
     }
     if (!weekSpec) continue;
-    const room = findRoom([...blockLines, ...lines.slice(index + 1, index + 4)]);
+    const room = findRoom(lines.slice(index + 1, index + 4)) || findRoom([...blockLines].reverse());
     const titleLines = titleCandidates(blockLines).length ? blockLines : [...blockLines, ...trailingLines];
     results.push({
       name: getCourseTitle(titleLines),
@@ -363,15 +378,17 @@ function parseCoursesForDay(lines, day) {
   if (previousPeriodIndex >= 0 && trailing.length) {
     const trailingWeek = findWeekSpec(trailing);
     const trailingTitle = getCourseTitle(trailing);
-    const candidateCount = titleCandidates(trailing).length;
-    if (trailingTitle !== '待确认课程' && (trailingWeek || candidateCount >= 2)) {
+    const trailingCandidates = titleCandidates(trailing);
+    const candidateCount = trailingCandidates.length;
+    const strongSingleTitle = candidateCount === 1 && trailingCandidates[0].length >= 4;
+    if (trailingTitle !== '待确认课程' && (trailingWeek || candidateCount >= 2 || strongSingleTitle)) {
       results.push({
         name: trailingTitle,
         day,
         weeks: trailingWeek?.weeks || '',
         sectionStart: 1,
         sectionEnd: 1,
-        room: findRoom(trailing),
+        room: '',
         provisional: true
       });
     }
