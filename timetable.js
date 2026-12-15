@@ -68,15 +68,28 @@ function colorFor(name) {
 
 function parseScheduleLine(line) {
   const compact = normalizeText(line);
-  const weekMatch = compact.match(/^([\d,-]+)(?=周|\[|\()/);
-  const periodMatch = compact.match(/\[(\d+(?:[-,]\d+)*)/);
-  if (!weekMatch || !periodMatch) return null;
-  const weekNumbers = Keli.parseWeekList(weekMatch[1]);
-  const periods = periodMatch[1].split(/[-,]/).map(Number).filter((period) => period >= 1 && period <= 20);
+  const bracketPeriod = compact.match(/\[(\d+(?:[-,]\d+)*)/);
+  const anchoredWeek = compact.match(/^([\d,-]+)(?=周|\[|\()/);
+  let weekToken = '';
+  let periodToken = '';
+  if (anchoredWeek && bracketPeriod) {
+    weekToken = anchoredWeek[1];
+    periodToken = bracketPeriod[1];
+  } else {
+    // 课程名和节次挤在同一行时（如「高数 1-16周[1-2节]」），周次不在行首
+    // 「周」常被 OCR 识成「同」，或干脆丢掉，这里只认紧贴方括号前的那段数字
+    const looseWeek = compact.match(/(\d[\d,-]*)(?:周|同)?(?=\[)/) || compact.match(/(\d[\d,-]*)周/);
+    const loosePeriod = bracketPeriod || compact.match(/第?(\d+(?:[-,]\d+)*)节/);
+    if (!looseWeek || !loosePeriod) return null;
+    weekToken = looseWeek[1];
+    periodToken = loosePeriod[1];
+  }
+  const weekNumbers = Keli.parseWeekList(weekToken);
+  const periods = periodToken.split(/[-,]/).map(Number).filter((period) => period >= 1 && period <= 20);
   if (!weekNumbers.length || !periods.length) return null;
   const weekMode = compact.includes('单周') ? '单周' : compact.includes('双周') ? '双周' : '';
   return {
-    weeks: `${weekMatch[1]}${weekMode}`,
+    weeks: `${weekToken}${weekMode}`,
     sectionStart: Math.min(...periods),
     sectionEnd: Math.max(...periods)
   };
@@ -84,7 +97,8 @@ function parseScheduleLine(line) {
 
 function isMetadataLine(line) {
   const text = normalizeText(line);
-  return !text || /^[\-—_]+$/.test(text) || /周|\d+节/.test(text) ||
+  // 不含中文的行（%A203% 这类 OCR 噪声、纯英文编号）不当课程名
+  return !text || !/[\u4e00-\u9fff]/.test(text) || /^[\-—_]+$/.test(text) || /周|\d+节/.test(text) ||
     /楼|室|馆|校区|教室|班[)）]?/.test(text) || /^[Pp]$/.test(text);
 }
 
@@ -104,32 +118,60 @@ function getCourseTitle(lines) {
   return candidate;
 }
 
-function parseScheduleLines(ocrLines) {
-  const rows = [];
-  for (const word of [...ocrLines].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)) {
-    let row = rows.find((candidate) => word.y0 <= candidate.y1 + 4 && word.y1 >= candidate.y0 - 4);
-    if (!row) {
-      row = { y0: word.y0, y1: word.y1, words: [] };
-      rows.push(row);
+function toScheduleLines(items) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return [];
+  if (Array.isArray(list[0].words)) return list;
+  // 兼容旧式单词数组：按纵向中心聚成行，避免个别词框高度异常把几行粘在一起
+  const sorted = [...list].sort((a, b) => (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2);
+  const lines = [];
+  for (const word of sorted) {
+    const centerY = (word.y0 + word.y1) / 2;
+    let line = lines.find((candidate) => centerY >= candidate.y0 - 4 && centerY <= candidate.y1 + 4);
+    if (!line) {
+      line = { x0: word.x0, x1: word.x1, y0: word.y0, y1: word.y1, words: [] };
+      lines.push(line);
     }
-    row.words.push(word);
-    row.y0 = Math.min(row.y0, word.y0);
-    row.y1 = Math.max(row.y1, word.y1);
+    line.words.push(word);
+    line.x0 = Math.min(line.x0, word.x0);
+    line.x1 = Math.max(line.x1, word.x1);
+    line.y0 = Math.min(line.y0, word.y0);
+    line.y1 = Math.max(line.y1, word.y1);
   }
-  const headerRow = rows.find((row) => row.words.some((word) => normalizeText(word.text).includes('星期')));
-  const headerWords = headerRow?.words
+  return lines.map((line) => ({
+    ...line,
+    text: line.words.slice().sort((a, b) => a.x0 - b.x0).map((word) => word.text).join('')
+  }));
+}
+
+function parseScheduleLines(ocrLines) {
+  const lines = toScheduleLines(ocrLines);
+  const headerLine = lines.find((line) => normalizeText(line.text).includes('星期'));
+  if (!headerLine) return [];
+
+  // 表头常被切成「星期」+「一」两个词，先拼回「星期一」再取列中心，否则整张表的列都会向右偏
+  const headerTokens = [];
+  [...headerLine.words].sort((a, b) => a.x0 - b.x0)
     .map((word) => ({ ...word, compact: normalizeText(word.text) }))
-    .filter((word) => /[一二三四五六日天]$/.test(word.compact))
-    .sort((a, b) => a.x0 - b.x0) ?? [];
+    .forEach((word) => {
+      const last = headerTokens[headerTokens.length - 1];
+      if (last && /^[一二三四五六日天]$/.test(word.compact) && /星期$/.test(last.compact)) {
+        last.compact += word.compact;
+        last.x1 = Math.max(last.x1, word.x1);
+        return;
+      }
+      headerTokens.push({ ...word });
+    });
+  const headerWords = headerTokens.filter((word) => /^(?:星期|周)[一二三四五六日天]$/.test(word.compact));
   const headers = headerWords.map((word, day) => ({
     day,
     x: (word.x0 + word.x1) / 2,
-    bottom: headerRow.y1
+    bottom: headerLine.y1
   }));
   if (headers.length < 5) return [];
 
-  const headerBottom = Math.max(...headers.map((header) => header.bottom));
-  const sortedHeaders = headers.sort((a, b) => a.x - b.x);
+  const headerBottom = headerLine.y1;
+  const sortedHeaders = [...headers].sort((a, b) => a.x - b.x);
   const boundaries = sortedHeaders.map((header, index) => {
     const previousGap = sortedHeaders[index].x - (sortedHeaders[index - 1]?.x ?? sortedHeaders[index + 1]?.x);
     const nextGap = (sortedHeaders[index + 1]?.x ?? sortedHeaders[index - 1]?.x) - sortedHeaders[index].x;
@@ -138,18 +180,18 @@ function parseScheduleLines(ocrLines) {
     return { ...header, left, right };
   });
   const byDay = Array.from({ length: 7 }, () => []);
-  for (const row of rows) {
-    if (row.y1 <= headerBottom + 5) continue;
+  for (const line of lines) {
+    if (line.y1 <= headerBottom + 5) continue;
     for (const column of boundaries) {
-      const words = row.words.filter((word) => {
+      const words = line.words.filter((word) => {
         const centerX = (word.x0 + word.x1) / 2;
         return centerX >= column.left && centerX < column.right;
       });
       if (words.length) {
         byDay[column.day].push({
-          text: words.sort((a, b) => a.x0 - b.x0).map((word) => word.text).join(''),
-          y0: row.y0,
-          y1: row.y1
+          text: words.slice().sort((a, b) => a.x0 - b.x0).map((word) => word.text).join(''),
+          y0: line.y0,
+          y1: line.y1
         });
       }
     }
@@ -703,16 +745,30 @@ function loadOcrScript() {
 }
 
 function extractTextLines(data) {
-  return (data.blocks || []).flatMap((block) => block.paragraphs || [])
+  return (data.blocks || [])
+    .flatMap((block) => block.paragraphs || [])
     .flatMap((paragraph) => paragraph.lines || [])
-    .flatMap((line) => line.words || [])
-    .map((word) => ({
-      text: word.text,
-      x0: word.bbox.x0,
-      x1: word.bbox.x1,
-      y0: word.bbox.y0,
-      y1: word.bbox.y1
-    })).filter((word) => word.text.trim());
+    .map((line) => {
+      const words = (line.words || [])
+        .filter((word) => word.text.trim())
+        .map((word) => ({
+          text: word.text,
+          x0: word.bbox.x0,
+          x1: word.bbox.x1,
+          y0: word.bbox.y0,
+          y1: word.bbox.y1
+        }));
+      if (!words.length) return null;
+      return {
+        text: words.map((word) => word.text).join(''),
+        x0: Math.min(...words.map((word) => word.x0)),
+        x1: Math.max(...words.map((word) => word.x1)),
+        y0: Math.min(...words.map((word) => word.y0)),
+        y1: Math.max(...words.map((word) => word.y1)),
+        words
+      };
+    })
+    .filter(Boolean);
 }
 
 async function prepareImage(file) {
