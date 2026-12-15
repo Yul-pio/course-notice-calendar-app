@@ -43,7 +43,7 @@
             <button class="text-button" id="remove-image" type="button">移除图片</button>
           </div>
         </div>
-        <p class="privacy-note">图片不会上传或保存。OCR 组件和中英文模型随网页提供，图片识别在本机完成。</p>
+        <p class="privacy-note">图片只在本机识别，不会上传或保存。课程和作息设置会自动保存在这台设备的浏览器中；可随时清除。</p>
         <div class="timetable-actions">
           <span class="progress-label" id="ocr-status" role="status" aria-live="polite">等待选择图片</span>
           <button class="primary-button" id="recognize-button" type="button" disabled>识别课表 <span aria-hidden="true">→</span></button>
@@ -71,21 +71,32 @@
       <div class="panel timetable-results" id="course-panel" hidden>
         <div class="panel-heading">
           <div><span class="step">03</span><h2>核对识别结果</h2></div>
-          <span class="count" id="course-count">0 门课程</span>
+          <span class="count" id="course-count">0 条记录</span>
         </div>
         <p class="hint timetable-hint">识别可能出错，尤其是课程名、单双周和节次。显示“待确认课程”代表名称未能可靠识别；请逐项对照截图后再导出。</p>
         <div class="course-list" id="course-list"></div>
+        <div class="review-summary" id="review-summary" role="status" aria-live="polite"></div>
         <details class="ocr-details">
           <summary>查看 OCR 原文</summary>
           <pre id="ocr-text"></pre>
         </details>
         <div class="result-footer">
           <button class="secondary-button" id="add-course" type="button">＋ 手动添加课程</button>
-          <button class="primary-button" id="download-timetable" type="button" disabled>下载日历文件 <span aria-hidden="true">↓</span></button>
+          <div class="export-controls">
+            <label class="review-confirmation">
+              <input id="review-confirmed" type="checkbox">
+              <span>我已核对课程、周次、节次、日期、作息和提示</span>
+            </label>
+            <button class="primary-button" id="download-timetable" type="button" disabled>下载日历文件 <span aria-hidden="true">↓</span></button>
+          </div>
         </div>
         <p class="export-note">导出前需填写周一日期和每个课程使用到的节次时间；周次支持 1-8,10-14、单周和双周格式。</p>
       </div>
       <div class="error-box" id="timetable-error" role="alert" hidden></div>
+      <div class="draft-actions">
+        <span id="draft-status" role="status">课程和作息仅保存在当前浏览器</span>
+        <button class="text-button" id="clear-draft" type="button">清除本机草稿</button>
+      </div>
     </section>
 
     <footer class="footnote">

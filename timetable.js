@@ -11,7 +11,11 @@ const downloadButton = document.querySelector('#download-timetable');
 const termStartInput = document.querySelector('#term-start');
 const periodTimesInput = document.querySelector('#period-times');
 const ocrText = document.querySelector('#ocr-text');
+const reviewSummary = document.querySelector('#review-summary');
+const reviewConfirmed = document.querySelector('#review-confirmed');
+const draftStatus = document.querySelector('#draft-status');
 const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+const draftStorageKey = 'keli-timetable-draft-v1';
 const ocrScript = 'vendor/tesseract/tesseract.min.js';
 const workerPath = 'vendor/tesseract/worker.min.js';
 const corePath = 'vendor/tesseract/core';
@@ -33,6 +37,10 @@ function clearError() {
 function normalizeText(text) {
   return text.replace(/\s+/g, '').replace(/[【（]/g, '[').replace(/[】）]/g, ']')
     .replace(/[－–—]/g, '-').replace(/[，、]/g, ',');
+}
+
+function createCourseId() {
+  return crypto.randomUUID();
 }
 
 function parseWeekList(spec) {
@@ -147,6 +155,7 @@ function parseScheduleLines(ocrLines) {
       if (!schedule) return;
       const segment = lines.slice(previousScheduleIndex + 1, index);
       results.push({
+        id: createCourseId(),
         name: getCourseTitle(segment),
         day,
         ...schedule,
@@ -159,10 +168,12 @@ function parseScheduleLines(ocrLines) {
 }
 
 function renderCourses() {
+  courses.forEach((course) => { if (!course.id) course.id = createCourseId(); });
   courseList.replaceChildren();
   courses.forEach((course, index) => {
     const row = document.createElement('div');
     row.className = 'course-row';
+    if (course.name === '待确认课程') row.classList.add('needs-review');
     const name = makeCourseField('课程名称', 'text', course.name);
     const day = document.createElement('select');
     day.setAttribute('aria-label', '上课星期');
@@ -190,15 +201,23 @@ function renderCourses() {
       field.addEventListener('input', () => {
         const keys = ['name', 'weeks', 'sectionStart', 'sectionEnd', 'room'];
         courses[index][keys[fieldIndex]] = field.type === 'number' ? Number(field.value) : field.value;
+        if (fieldIndex === 0) row.classList.toggle('needs-review', field.value.trim() === '待确认课程');
+        reviewConfirmed.checked = false;
+        updateReviewSummary();
         updateExportAvailability();
+        saveDraft();
       });
     });
     day.addEventListener('change', () => {
       courses[index].day = Number(day.value);
+      reviewConfirmed.checked = false;
+      updateReviewSummary();
       updateExportAvailability();
+      saveDraft();
     });
     remove.addEventListener('click', () => {
       courses.splice(index, 1);
+      reviewConfirmed.checked = false;
       renderCourses();
     });
     row.append(
@@ -212,9 +231,11 @@ function renderCourses() {
     );
     courseList.append(row);
   });
-  courseCount.textContent = `${courses.length} 门课程`;
+  courseCount.textContent = `${courses.length} 条记录`;
   coursePanel.hidden = false;
+  updateReviewSummary();
   updateExportAvailability();
+  saveDraft();
 }
 
 function makeCourseField(label, type, value) {
@@ -236,7 +257,7 @@ function parsePeriodTimes() {
   const periods = new Map();
   for (const rawLine of periodTimesInput.value.split(/\n/)) {
     const match = rawLine.trim().match(/^(\d{1,2})\s*=\s*((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)$/);
-    if (match) periods.set(Number(match[1]), { start: match[2], end: match[3] });
+    if (match && match[2] < match[3]) periods.set(Number(match[1]), { start: match[2], end: match[3] });
   }
   return periods;
 }
@@ -251,22 +272,158 @@ function getCourseWeeks(course) {
 }
 
 function isExportReady() {
-  if (!courses.length || !termStartInput.value) return false;
+  if (!reviewConfirmed.checked || !courses.length || !termStartInput.value) return false;
   const firstMonday = new Date(`${termStartInput.value}T00:00:00`);
   if (Number.isNaN(firstMonday.getTime()) || firstMonday.getDay() !== 1) return false;
   const periods = parsePeriodTimes();
   return courses.every((course) => {
     const weeks = getCourseWeeks(course);
-    return course.name.trim() && weeks.length && course.sectionStart > 0 &&
-      course.sectionEnd >= course.sectionStart && periods.has(course.sectionStart) && periods.has(course.sectionEnd);
+    return course.name.trim() && course.name.trim() !== '待确认课程' && weeks.length && course.sectionStart > 0 &&
+      course.sectionEnd >= course.sectionStart && course.sectionEnd <= 20 &&
+      periods.has(course.sectionStart) && periods.has(course.sectionEnd);
   });
+}
+
+function getCourseWarnings() {
+  const warnings = [];
+  const periods = parsePeriodTimes();
+  const uncertain = courses.filter((course) => course.name.trim() === '待确认课程').length;
+  if (uncertain) warnings.push(`${uncertain} 条课程名称尚未确认，请按截图补全`);
+  const incomplete = courses.filter((course) => !course.name.trim() ||
+    !Number.isInteger(course.sectionStart) || !Number.isInteger(course.sectionEnd) ||
+    course.sectionStart < 1 || course.sectionEnd < course.sectionStart || course.sectionEnd > 20).length;
+  if (incomplete) warnings.push(`${incomplete} 条记录缺少课程名或有效节次`);
+  const missingTimes = new Set();
+  courses.forEach((course) => {
+    if (course.sectionStart > 0) missingTimes.add(Number(course.sectionStart));
+    if (course.sectionEnd > 0) missingTimes.add(Number(course.sectionEnd));
+  });
+  const missingTimeCount = [...missingTimes].filter((section) => !periods.has(section)).length;
+  if (missingTimeCount) warnings.push(`${missingTimeCount} 个课程节次还没有填写上课时间`);
+  const weekStart = termStartInput.value ? new Date(`${termStartInput.value}T00:00:00`) : null;
+  if (!weekStart) warnings.push('尚未设置第 1 周周一日期');
+  else if (Number.isNaN(weekStart.getTime()) || weekStart.getDay() !== 1) warnings.push('第 1 周日期需要选择周一');
+  const invalidWeekCount = courses.filter((course) => !getCourseWeeks(course).length).length;
+  if (invalidWeekCount) warnings.push(`${invalidWeekCount} 条课程的周次格式无效`);
+
+  const duplicateKeys = new Set();
+  let duplicateCount = 0;
+  courses.forEach((course) => {
+    const key = [
+      normalizeText(course.name).toLowerCase(),
+      course.day,
+      getCourseWeeks(course).join(','),
+      course.sectionStart,
+      course.sectionEnd,
+      normalizeText(course.room).toLowerCase()
+    ].join('|');
+    if (duplicateKeys.has(key)) duplicateCount += 1;
+    duplicateKeys.add(key);
+  });
+  if (duplicateCount) warnings.push(`${duplicateCount} 条完全重复的课程记录，请检查并删除多余项`);
+
+  const occurrences = new Map();
+  courses.forEach((course, courseIndex) => {
+    const start = periods.get(Number(course.sectionStart))?.start;
+    const end = periods.get(Number(course.sectionEnd))?.end;
+    if (!start || !end) return;
+    const startMinutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
+    const endMinutes = Number(end.slice(0, 2)) * 60 + Number(end.slice(3));
+    if (endMinutes <= startMinutes) return;
+    getCourseWeeks(course).forEach((week) => {
+      const key = `${week}:${course.day}`;
+      const entries = occurrences.get(key) ?? [];
+      entries.push({ courseIndex, course, startMinutes, endMinutes, week });
+      occurrences.set(key, entries);
+    });
+  });
+  const conflicts = new Set();
+  const conflictExamples = new Set();
+  occurrences.forEach((entries) => {
+    entries.forEach((first, index) => {
+      entries.slice(index + 1).forEach((second) => {
+        if (first.courseIndex === second.courseIndex) return;
+        if (first.startMinutes < second.endMinutes && second.startMinutes < first.endMinutes) {
+          conflicts.add(`${first.courseIndex}:${second.courseIndex}:${first.week}`);
+          conflictExamples.add(`第${first.week}周${weekdays[first.course.day]}：${first.course.name} / ${second.course.name}`);
+        }
+      });
+    });
+  });
+  if (conflicts.size) {
+    const examples = [...conflictExamples].slice(0, 2).join('；');
+    warnings.push(`有 ${conflicts.size} 处上课时间重叠${examples ? `（如：${examples}）` : ''}，请确认是否识别错误`);
+  }
+  return warnings;
+}
+
+function updateReviewSummary() {
+  const warnings = getCourseWarnings();
+  reviewSummary.classList.toggle('has-warnings', warnings.length > 0);
+  reviewSummary.textContent = warnings.length
+    ? `检查提示：${warnings.join('；')}。导出前请逐条核对。`
+    : '暂未发现明显的重复记录或时间冲突。仍请对照原课表核对，因为 OCR 可能漏课或认错课程。';
 }
 
 function updateExportAvailability() {
   downloadButton.disabled = !isExportReady();
 }
 
-function clearSelectedImage() {
+function saveDraft() {
+  const draft = {
+    version: 1,
+    termStart: termStartInput.value,
+    periodTimes: periodTimesInput.value,
+    courses: courses.map(({ id, name, day, weeks, sectionStart, sectionEnd, room }) => ({
+      id, name, day, weeks, sectionStart, sectionEnd, room
+    }))
+  };
+  try {
+    localStorage.setItem(draftStorageKey, JSON.stringify(draft));
+    draftStatus.textContent = '草稿已保存在当前浏览器（不含截图）';
+  } catch {
+    draftStatus.textContent = '浏览器无法保存草稿；下载前请勿关闭此页面';
+  }
+}
+
+function restoreDraft() {
+  let rawDraft;
+  try {
+    rawDraft = localStorage.getItem(draftStorageKey);
+  } catch {
+    draftStatus.textContent = '浏览器不允许读取本机草稿';
+    return;
+  }
+  if (!rawDraft) return;
+  let draft;
+  try {
+    draft = JSON.parse(rawDraft);
+  } catch {
+    showError('本机保存的课表草稿无法读取。清除草稿后可以重新开始。');
+    return;
+  }
+  if (draft.version !== 1 || !Array.isArray(draft.courses) ||
+      draft.courses.length > 200 ||
+      !draft.courses.every((course) => course && typeof course.name === 'string' &&
+        course.name.length <= 100 && typeof course.weeks === 'string' && course.weeks.length <= 100 &&
+        typeof course.room === 'string' && course.room.length <= 100 &&
+        Number.isInteger(course.day) && course.day >= 0 &&
+        course.day <= 6 && Number.isInteger(course.sectionStart) && Number.isInteger(course.sectionEnd) &&
+        course.sectionStart <= 20 && course.sectionEnd <= 20)) {
+    showError('本机保存的课表草稿格式不正确。清除草稿后可以重新开始。');
+    return;
+  }
+  termStartInput.value = typeof draft.termStart === 'string' ? draft.termStart : '';
+  periodTimesInput.value = typeof draft.periodTimes === 'string' ? draft.periodTimes : '';
+  courses = draft.courses.map((course) => ({
+    ...course,
+    id: typeof course.id === 'string' && /^[a-z0-9-]{1,64}$/i.test(course.id) ? course.id : createCourseId()
+  }));
+  if (courses.length) renderCourses();
+  draftStatus.textContent = '已恢复本机保存的草稿（不含截图）';
+}
+
+function clearSelectedImage({ persist = true } = {}) {
   selectedFile = null;
   imageInput.value = '';
   preview.hidden = true;
@@ -274,9 +431,8 @@ function clearSelectedImage() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = '';
   recognizeButton.disabled = true;
-  statusLabel.textContent = '等待选择图片';
-  courses = [];
-  coursePanel.hidden = true;
+  statusLabel.textContent = courses.length ? '图片已移除，识别结果保留在本机' : '等待选择图片';
+  if (persist) saveDraft();
 }
 
 function loadOcrScript() {
@@ -338,7 +494,10 @@ imageInput.addEventListener('change', () => {
   recognizeButton.disabled = false;
   statusLabel.textContent = '图片已选择';
   courses = [];
+  reviewConfirmed.checked = false;
   coursePanel.hidden = true;
+  reviewSummary.textContent = '';
+  saveDraft();
 });
 
 document.querySelector('#remove-image').addEventListener('click', () => {
@@ -391,13 +550,46 @@ recognizeButton.addEventListener('click', async () => {
 });
 
 document.querySelector('#add-course').addEventListener('click', () => {
-  courses.push({ name: '', day: 0, weeks: '', sectionStart: 1, sectionEnd: 1, room: '' });
+  courses.push({ id: createCourseId(), name: '', day: 0, weeks: '', sectionStart: 1, sectionEnd: 1, room: '' });
+  reviewConfirmed.checked = false;
   renderCourses();
   courseList.lastElementChild?.querySelector('input')?.focus();
 });
 
-termStartInput.addEventListener('input', updateExportAvailability);
-periodTimesInput.addEventListener('input', updateExportAvailability);
+termStartInput.addEventListener('input', () => {
+  updateReviewSummary();
+  updateExportAvailability();
+  saveDraft();
+});
+periodTimesInput.addEventListener('input', () => {
+  updateReviewSummary();
+  updateExportAvailability();
+  saveDraft();
+});
+reviewConfirmed.addEventListener('change', updateExportAvailability);
+
+document.querySelector('#clear-draft').addEventListener('click', () => {
+  if (!window.confirm('清除这台设备浏览器中保存的课程和作息？此操作不能撤销。')) return;
+  try {
+    localStorage.removeItem(draftStorageKey);
+  } catch {
+    showError('无法清除浏览器中的草稿。请检查浏览器存储权限。');
+    return;
+  }
+  clearSelectedImage({ persist: false });
+  courses = [];
+  termStartInput.value = '';
+  periodTimesInput.value = '';
+  ocrText.textContent = '';
+  reviewConfirmed.checked = false;
+  courseList.replaceChildren();
+  courseCount.textContent = '0 条记录';
+  reviewSummary.textContent = '';
+  coursePanel.hidden = true;
+  clearError();
+  draftStatus.textContent = '本机草稿已清除';
+  updateExportAvailability();
+});
 
 function escapeIcs(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n')
@@ -419,17 +611,15 @@ function buildCalendar() {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH'
   ];
-  let eventIndex = 0;
   courses.forEach((course) => {
     const startTime = periods.get(Number(course.sectionStart)).start;
     const endTime = periods.get(Number(course.sectionEnd)).end;
     getCourseWeeks(course).forEach((week) => {
       const date = new Date(firstMonday);
       date.setDate(date.getDate() + (week - 1) * 7 + Number(course.day));
-      const endDate = new Date(date);
       const start = `${compactDate(date)}T${startTime.replace(':', '')}00`;
-      const end = `${compactDate(endDate)}T${endTime.replace(':', '')}00`;
-      const uid = `course-${Date.now()}-${eventIndex++}@keli.local`;
+      const end = `${compactDate(date)}T${endTime.replace(':', '')}00`;
+      const uid = `course-${course.id}-${termStartInput.value}-${week}@keli.local`;
       lines.push(
         'BEGIN:VEVENT',
         `UID:${uid}`,
@@ -448,7 +638,7 @@ function buildCalendar() {
 
 downloadButton.addEventListener('click', () => {
   if (!isExportReady()) {
-    showError('请填写第 1 周周一日期和所用节次的准确起止时间，并核对课程周次。');
+    showError('请补全课程、填写周一日期和所用节次时间，并勾选已核对确认。');
     return;
   }
   const blob = new Blob([buildCalendar()], { type: 'text/calendar;charset=utf-8' });
@@ -465,3 +655,5 @@ downloadButton.addEventListener('click', () => {
 window.addEventListener('beforeunload', () => {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
 });
+
+restoreDraft();
