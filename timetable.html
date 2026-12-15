@@ -4,20 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="在浏览器本地识别课表截图，人工校对课程、周次、节次和教室后导出日历。图片不上传、不保存。">
+  <meta name="description" content="课历课表截图导入：在浏览器本地识别课程、周次、节次和教室，人工校对后导出日历。图片不上传、不保存。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="课历">
+  <meta property="og:title" content="课历｜课表截图转日历">
+  <meta property="og:description" content="上传教务课表截图，核对后导出到手机日历。图片只在本机识别。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>截图导入课表 - 课历</title>
+  <title>课历｜课表截图转日历</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="timetable.css">
 </head>
 <body class="timetable-page">
   <main class="shell timetable-page">
     <header class="topbar">
-      <a class="brand" href="index.html" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
-      <nav class="nav-links" aria-label="工具">
+      <a class="brand" href="index.html" aria-label="课历｜课程提醒日历"><span class="brand-mark">课</span><span class="brand-text"><strong>课历</strong><small>课程提醒日历</small></span></a>
+      <nav class="nav-links" aria-label="工具与教程">
         <a class="nav-link" href="index.html">通知变日历</a>
         <a class="nav-link is-current" href="timetable.html" aria-current="page">截图导课表</a>
         <a class="nav-link" href="assignment.html">作业要求核对</a>
+        <a class="nav-link" href="guide.html">使用教程</a>
       </nav>
       <span class="privacy"><span class="privacy-dot"></span>图片仅在本机识别</span>
     </header>
@@ -31,6 +36,7 @@
         <span class="trust-pill">识别后可逐项修改</span>
         <span class="trust-pill">图片不上传、不保存</span>
       </div>
+      <div><a class="guide-pill-link" href="guide.html#import-timetable">第一次导入课表？先看完整图文教程 <span aria-hidden="true">→</span></a></div>
     </section>
 
     <section class="workspace" aria-label="课表截图导入工具">
@@ -108,11 +114,27 @@
       </div>
     </section>
 
+    <section class="feedback-card compact-feedback" aria-labelledby="feedback-title">
+      <div>
+        <div class="section-kicker">反馈与建议</div>
+        <h2 id="feedback-title">课表识别不完整，或者不知道怎么导入？</h2>
+        <p>直接加作者 QQ，备注“课历课表反馈”。先把 <a href="guide.html#import-timetable">课表导入教程</a> 看完，大部分问题里面都有步骤。</p>
+      </div>
+      <div class="feedback-actions">
+        <div class="qq-contact-box">
+          <span class="qq-mark" aria-hidden="true">Q</span>
+          <div class="qq-number-wrap"><span>作者 QQ</span><strong>737275221</strong></div>
+          <button class="primary-button copy-qq-button" type="button" data-copy-qq="737275221">复制 QQ 号</button>
+        </div>
+      </div>
+    </section>
+
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
       <span>课表导入仍在持续适配中：目前更适合清晰、带星期标题的课表截图。OCR 结果必须人工核对，暂不保证适配所有学校版式。</span>
     </footer>
   </main>
+  <script src="contact.js" defer></script>
   <script src="timetable.js" defer></script>
 </body>
 </html>

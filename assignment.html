@@ -4,20 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="本地读取 PDF 和 Word 作业要求与待交文件，整理可勾选清单并核对格式、字数和原词要求。不上传、不保存文件。">
+  <meta name="description" content="课历作业要求核对：本地读取 PDF / Word，整理可勾选清单并核对格式、字数、附件和具体类别。不上传、不保存文件。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="课历">
+  <meta property="og:title" content="课历｜作业要求核对">
+  <meta property="og:description" content="交作业前逐项核对格式、字数、附件和内容要求，文件只在本机处理。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>作业要求核对 - 课历</title>
+  <title>课历｜作业要求核对</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="assignment.css">
 </head>
 <body class="assignment-page">
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="index.html" aria-label="返回课历首页"><span class="brand-mark">课</span><span>课历</span></a>
-      <nav class="nav-links" aria-label="工具">
+      <a class="brand" href="index.html" aria-label="课历｜课程提醒日历"><span class="brand-mark">课</span><span class="brand-text"><strong>课历</strong><small>课程提醒日历</small></span></a>
+      <nav class="nav-links" aria-label="工具与教程">
         <a class="nav-link" href="index.html">通知变日历</a>
         <a class="nav-link" href="timetable.html">截图导课表</a>
         <a class="nav-link is-current" href="assignment.html" aria-current="page">作业要求核对</a>
+        <a class="nav-link" href="guide.html">使用教程</a>
       </nav>
       <span class="privacy"><span class="privacy-dot"></span>本机处理 · 不上传</span>
     </header>
@@ -103,11 +108,27 @@
       </div>
     </section>
 
+    <section class="feedback-card compact-feedback" aria-labelledby="feedback-title">
+      <div>
+        <div class="section-kicker">反馈与建议</div>
+        <h2 id="feedback-title">有不会用的地方，或者识别结果不对？</h2>
+        <p>直接加作者 QQ，备注“课历反馈”。也可以先在 <a href="guide.html#assignment-guide">使用教程</a> 里查看作业要求核对的完整步骤。</p>
+      </div>
+      <div class="feedback-actions">
+        <div class="qq-contact-box">
+          <span class="qq-mark" aria-hidden="true">Q</span>
+          <div class="qq-number-wrap"><span>作者 QQ</span><strong>737275221</strong></div>
+          <button class="primary-button copy-qq-button" type="button" data-copy-qq="737275221">复制 QQ 号</button>
+        </div>
+      </div>
+    </section>
+
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
       <span>隐私优先：PDF.js 在本地读取 PDF，DOCX 在浏览器中解压；不上传、不保存文件。扫描版 PDF 暂不支持 OCR，规则检查结果请人工复核。</span>
     </footer>
   </main>
+  <script src="contact.js" defer></script>
   <script type="module" src="assignment.js"></script>
 </body>
 </html>

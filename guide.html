@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <meta name="description" content="课历完整使用教程：课程通知生成提醒、课表截图导入、iPhone 和安卓手机日历导入方法、作业要求核对与常见问题。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="课历">
+  <meta property="og:title" content="课历｜完整使用教程">
+  <meta property="og:description" content="手把手教你导入课程提醒、课表截图和手机日历。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>课历｜使用教程</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body class="guide-page">
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="课历｜课程提醒日历"><span class="brand-mark">课</span><span class="brand-text"><strong>课历</strong><small>课程提醒日历</small></span></a>
+      <nav class="nav-links" aria-label="工具与教程">
+        <a class="nav-link" href="index.html">通知变日历</a>
+        <a class="nav-link" href="timetable.html">截图导课表</a>
+        <a class="nav-link" href="assignment.html">作业要求核对</a>
+        <a class="nav-link is-current" href="guide.html" aria-current="page">使用教程</a>
+      </nav>
+      <span class="privacy"><span class="privacy-dot"></span>本机处理 · 不上传</span>
+    </header>
+
+    <section class="guide-hero" aria-labelledby="page-title">
+      <div class="eyebrow">课历使用教程</div>
+      <h1 id="page-title">从打开网页，<br>到手机真正提醒</h1>
+      <p>把课程通知生成截止提醒、课表截图生成整学期课表、手机日历怎么导入，以及交作业前怎么核对要求，都放在这一页。</p>
+      <div class="guide-jump-links" aria-label="教程目录">
+        <a href="#notice-calendar">通知生成提醒</a>
+        <a href="#import-timetable">课表截图导入</a>
+        <a href="#import-calendar">导入手机日历</a>
+        <a href="#assignment-guide">作业要求核对</a>
+        <a href="#faq">常见问题</a>
+      </div>
+    </section>
+
+    <div class="guide-layout">
+      <aside class="guide-toc" aria-label="本页目录">
+        <strong>教程目录</strong>
+        <div class="guide-toc-links">
+          <a href="#notice-calendar"><span>01</span>课程通知 → 截止提醒</a>
+          <a href="#import-timetable"><span>02</span>课表截图 → 整学期课表</a>
+          <a href="#import-calendar"><span>03</span>导入手机系统日历</a>
+          <a href="#assignment-guide"><span>04</span>作业要求逐项核对</a>
+          <a href="#faq"><span>05</span>常见问题与反馈</a>
+        </div>
+      </aside>
+
+      <div class="guide-content">
+        <section class="guide-section" id="notice-calendar">
+          <div class="guide-section-head">
+            <span class="guide-section-number">01</span>
+            <div><div class="section-kicker">课程通知</div><h2>把班群通知变成截止提醒</h2></div>
+          </div>
+          <p class="guide-lead">适合粘贴班群、教务系统或老师发来的截止通知。最后导出的是 <strong>keli-reminders.ics</strong>。</p>
+          <ol class="guide-steps">
+            <li><div><strong>打开首页</strong><p>进入 <a href="index.html">课历首页</a>。第一次用可以先点“一键试用完整示例”，不用上传自己的通知。</p></div></li>
+            <li><div><strong>粘贴通知原文</strong><p>一行写一件事，把日期、时间和事项放在同一句里，例如“6月18日 23:59 前提交实验报告”。</p></div></li>
+            <li><div><strong>逐项核对并修改</strong><p>“明天”“下周五”会自动换算成具体日期并标出来。发现机器认错，直接修改事项名称、日期或时间即可。</p></div></li>
+            <li><div><strong>选择提醒时间并下载</strong><p>默认提前 1 天和 1 小时提醒。全天事项只会写入“提前 1 天”提醒。点击“下载带提醒的日历”。</p></div></li>
+            <li><div><strong>导入手机日历</strong><p>找到下载的 <strong>keli-reminders.ics</strong>，按下面的<a href="#import-calendar">手机导入步骤</a>打开并添加到系统日历。</p></div></li>
+          </ol>
+          <div class="guide-callout is-info"><strong>提醒的关键：</strong>网页本身不会在关闭后给你发通知。真正负责提醒的是导入手机后的系统日历，所以下载后一定要完成“导入”并检查提醒。</div>
+          <div class="guide-actions"><a class="primary-button" href="index.html?demo=1">打开完整演示 <span aria-hidden="true">→</span></a><a class="secondary-button" href="index.html">去粘贴我的通知</a></div>
+        </section>
+
+        <section class="guide-section" id="import-timetable">
+          <div class="guide-section-head">
+            <span class="guide-section-number">02</span>
+            <div><div class="section-kicker">课表截图导入</div><h2>把教务课表截图变成整学期课表</h2></div>
+          </div>
+          <p class="guide-lead">课表页会在你的浏览器里本地识别截图，再按“第 1 周周一日期”和每节课时间，把每一周的课生成日历事件。</p>
+
+          <h3>第一步：准备一张容易识别的截图</h3>
+          <div class="guide-check-grid">
+            <div class="guide-check-item"><span>✓</span><p><strong>包含星期标题</strong>画面上方要能看到星期一至星期日。</p></div>
+            <div class="guide-check-item"><span>✓</span><p><strong>包含完整课程表格</strong>尽量把整张周课表都截进来，不要只截一门课。</p></div>
+            <div class="guide-check-item"><span>✓</span><p><strong>文字清楚、不要歪斜</strong>先裁掉手机状态栏、广告和无关按钮。</p></div>
+            <div class="guide-check-item"><span>✓</span><p><strong>格式与大小</strong>支持 PNG、JPG、WebP，不超过 20 MB。</p></div>
+          </div>
+
+          <h3>第二步：填写学期和作息</h3>
+          <ol class="guide-steps">
+            <li><div><strong>填写“第 1 周周一日期”</strong><p>看教务系统显示的第 1 周从哪一天开始，填写那一周的<strong>星期一</strong>。例如教务系统第 1 周从 2026 年 9 月 7 日开始，就填 <code>2026-09-07</code>。</p></div></li>
+            <li><div><strong>填写每节课的真实时间</strong><p>每行一节，格式是“节次=开始-结束”，例如：</p><pre class="guide-code">1=08:00-08:45
+2=08:55-09:40
+3=10:00-10:45
+4=10:55-11:40</pre><p>至少要把你课程里用到的开始节次和结束节次填完整。</p></div></li>
+          </ol>
+
+          <h3>第三步：上传并核对识别结果</h3>
+          <ol class="guide-steps">
+            <li><div><strong>选择截图并点击“识别课表”</strong><p>OCR 识别在当前浏览器本地进行，图片不会上传或保存。</p></div></li>
+            <li><div><strong>逐条核对课程</strong><p>重点检查：课程名、星期、周次、开始节次、结束节次、教室。课程名出现“待确认课程”时一定要手动改。</p></div></li>
+            <li><div><strong>检查周次格式</strong><p>周次支持 <code>1-8,10-14</code>、<code>1-16单周</code>、<code>2-16双周</code> 这类写法；如果学校课表写的是单双周，请确认没有填反。</p></div></li>
+            <li><div><strong>缺课就手动补</strong><p>OCR 可能因为合并单元格、颜色太浅或字太小漏课。点“手动添加课程”，对照截图补齐即可。</p></div></li>
+            <li><div><strong>勾选确认并下载</strong><p>确认课程、周次、节次、日期和作息都核对完后，勾选“我已核对”，再下载 <strong>course-timetable.ics</strong>。</p></div></li>
+          </ol>
+          <div class="guide-callout is-warning"><strong>不同学校课表版式差异很大。</strong>OCR 只是初稿，不能保证每张截图都完全识别。导出前请对照原截图逐条检查，尤其是单双周、课程节次和教室。</div>
+          <div class="guide-actions"><a class="primary-button" href="timetable.html">去导入我的课表 <span aria-hidden="true">→</span></a></div>
+        </section>
+
+        <section class="guide-section" id="import-calendar">
+          <div class="guide-section-head">
+            <span class="guide-section-number">03</span>
+            <div><div class="section-kicker">最关键的一步</div><h2>下载后，怎么真正导入手机日历</h2></div>
+          </div>
+          <p class="guide-lead">网页里只负责生成文件。下面这一步做完，手机系统才会在到点前提醒你。</p>
+
+          <div class="device-grid">
+            <article class="device-card">
+              <div class="device-head"><span class="device-icon">i</span><div><strong>iPhone / iPad</strong><small>“文件”或 Safari 下载</small></div></div>
+              <ol>
+                <li>下载后，在“文件”App 的“下载项”里找到 <strong>keli-reminders.ics</strong> 或 <strong>course-timetable.ics</strong>。</li>
+                <li>点一下文件，进入预览后选择“添加全部”或“添加到日历”。</li>
+                <li>如果系统询问添加到哪个日历，选择你平时使用的日历。</li>
+                <li>打开“日历”App，确认事项已经出现，并且时间、提醒正确。</li>
+              </ol>
+            </article>
+            <article class="device-card">
+              <div class="device-head"><span class="device-icon">A</span><div><strong>安卓 / 鸿蒙手机</strong><small>文件管理或浏览器下载</small></div></div>
+              <ol>
+                <li>打开手机“文件管理”，进入“下载”或浏览器下载目录。</li>
+                <li>找到 <strong>.ics</strong> 文件，点开后选择“打开方式” → “系统日历”或“日历”。</li>
+                <li>按提示允许日历读取并完成导入。不同品牌的按钮可能叫“导入”“添加”或“保存”。</li>
+                <li>打开系统日历，确认事项和提醒都已经出现。</li>
+              </ol>
+            </article>
+          </div>
+
+          <div class="guide-callout is-info"><strong>从 QQ / 微信打开时：</strong>如果点击下载没有反应、找不到文件，或者无法打开日历，请点页面右上角的“…”菜单，选择“在系统浏览器打开”，再重新下载并导入。</div>
+
+          <h3>导入后检查这 4 件事</h3>
+          <div class="guide-check-grid">
+            <div class="guide-check-item"><span>1</span><p><strong>看一条最近的事项</strong>确认日期和时间不是空的，也没有差一天。</p></div>
+            <div class="guide-check-item"><span>2</span><p><strong>看提醒有没有写进去</strong>通知日历通常会显示“提前 1 天 / 1 小时”等提醒；课表文件默认不带课前提醒。</p></div>
+            <div class="guide-check-item"><span>3</span><p><strong>允许系统通知</strong>手机设置里要给日历通知权限，静音/勿扰模式也可能影响提醒。</p></div>
+            <div class="guide-check-item"><span>4</span><p><strong>看下周课表</strong>课表导入后，确认第 1 周和后面几周都落在正确日期。</p></div>
+          </div>
+        </section>
+
+        <section class="guide-section" id="assignment-guide">
+          <div class="guide-section-head">
+            <span class="guide-section-number">04</span>
+            <div><div class="section-kicker">作业交付</div><h2>交作业前，逐项核对要求</h2></div>
+          </div>
+          <p class="guide-lead">作业页适合检查“有没有漏交格式、字数、附件或内容要求”。支持粘贴要求文字，也支持读取 PDF / DOCX。</p>
+          <ol class="guide-steps">
+            <li><div><strong>提供老师的要求</strong><p>直接把作业通知粘贴到文本框，或选择一份 PDF / Word 要求文件。第一次可以先点“运行示例”。</p></div></li>
+            <li><div><strong>选择准备提交的文件</strong><p>可以选择多个 PDF / DOCX，也可以选择整个文件夹。也可以不选文件，只生成要求清单。</p></div></li>
+            <li><div><strong>点击“本地分析文件”</strong><p>所有要求会自动细分为时间节点、内容结构、格式字数、文件格式、文件命名、提交方式、附件材料、原创引用等类别。</p></div></li>
+            <li><div><strong>用类别筛选和状态逐项检查</strong><p>“找到线索”表示文件里找到了对应内容；“需留意”可能是漏项；“人工确认”需要你自己对照原文。点击上方分类标签可以只看某一类要求。</p></div></li>
+            <li><div><strong>勾选完成后复制剩余清单</strong><p>核对完一项就勾选一项，最后点击“复制未完成清单”，发给自己或同学继续检查。</p></div></li>
+          </ol>
+          <div class="guide-callout is-warning"><strong>规则检查不是老师的大脑。</strong>关键词和字数统计只能给线索，特别是排版、引用格式、附件是否齐全、迟交规则等，都要人工复核。</div>
+          <div class="guide-actions"><a class="primary-button" href="assignment.html?demo=1">打开作业核对示例 <span aria-hidden="true">→</span></a></div>
+        </section>
+
+        <section class="guide-section" id="faq">
+          <div class="guide-section-head">
+            <span class="guide-section-number">05</span>
+            <div><div class="section-kicker">常见问题</div><h2>找不到文件、识别不准、没有提醒怎么办？</h2></div>
+          </div>
+          <div class="faq-list">
+            <details>
+              <summary>下载后找不到 .ics 文件怎么办？</summary>
+              <p>先看浏览器右上角的“下载记录”，再打开手机“文件管理 → 下载”。如果是在 QQ / 微信里打开的，建议点右上角菜单选择“在系统浏览器打开”后重新下载。</p>
+            </details>
+            <details>
+              <summary>为什么导入了课表，但日期不对？</summary>
+              <p>最常见原因是“第 1 周周一日期”填错。它必须是第 1 周的星期一。其次检查周次格式、单双周和每节课的时间是否正确。</p>
+            </details>
+            <details>
+              <summary>为什么课表少了几门课？</summary>
+              <p>不同学校课表截图的合并单元格和字体差异很大，OCR 可能漏识别。请对照原截图，使用“手动添加课程”补齐，再重新导出。</p>
+            </details>
+            <details>
+              <summary>为什么下载了日历，但没有收到提醒？</summary>
+              <p>先确认文件确实已经导入系统日历，而不是只下载到了文件里；再检查系统日历的通知权限和勿扰模式。通知事项默认写入“提前 1 天 + 1 小时”提醒，全天事项只写入“提前 1 天”提醒。</p>
+            </details>
+            <details>
+              <summary>这些内容会上传吗？</summary>
+              <p>不会。通知解析、课表 OCR、PDF / DOCX 读取和日历生成都在当前浏览器本机完成。课表草稿和作息设置只保存在当前浏览器，可随时清除；不会保存截图。</p>
+            </details>
+            <details>
+              <summary>遇到识别不准或不会操作，怎么反馈？</summary>
+              <p>直接加作者 QQ <strong>737275221</strong>，备注“课历反馈”。反馈课程通知格式时，请先去掉姓名、学号等隐私信息。</p>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="feedback-card" aria-labelledby="feedback-title">
+      <div>
+        <div class="section-kicker">还是不会？直接找我</div>
+        <h2 id="feedback-title">加作者 QQ，备注“课历反馈”</h2>
+        <p>可以反馈识别错误、教程看不懂的地方，或者把去掉隐私信息的真实通知格式发给我，我会继续适配。</p>
+      </div>
+      <div class="feedback-actions">
+        <div class="qq-contact-box">
+          <span class="qq-mark" aria-hidden="true">Q</span>
+          <div class="qq-number-wrap"><span>作者 QQ</span><strong>737275221</strong></div>
+          <button class="primary-button copy-qq-button" type="button" data-copy-qq="737275221">复制 QQ 号</button>
+        </div>
+        <a class="feedback-github" href="guide.html#notice-calendar">回到教程开头 <span aria-hidden="true">↑</span></a>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <span class="lock-icon" aria-hidden="true">◈</span>
+      <span>课历：课程提醒日历。所有识别和文件读取都在当前浏览器本机完成，不上传、不保存原始内容。</span>
+    </footer>
+  </main>
+  <script src="contact.js" defer></script>
+</body>
+</html>
