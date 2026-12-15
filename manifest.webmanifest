@@ -1,0 +1,15 @@
+{
+  "name": "课历 - 课程通知转日历",
+  "short_name": "课历",
+  "description": "把课程通知和课表截图变成日历事件。内容只在本机处理，无账号无广告。",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f7fb",
+  "theme_color": "#4265e8",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

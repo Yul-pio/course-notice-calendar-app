@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="本地提取 PDF 和 Word 作业要求与文件内容，整理清单并核对格式和字数。">
+  <meta name="description" content="本地提取 PDF 和 Word 作业要求与文件内容，整理清单、核对格式字数，并导出截止时间到日历。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>作业检查器 - 课历</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>作业检查器 - 课历｜本地核对格式、字数与截止时间</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="assignment.css">
 </head>
@@ -14,7 +15,11 @@
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="index.html" aria-label="返回课历首页"><span class="brand-mark">课</span><span>课历</span></a>
-      <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+      <nav class="nav-links" aria-label="工具">
+        <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+        <a class="nav-link" href="timetable.html">截图导入课表 <span aria-hidden="true">→</span></a>
+        <a class="nav-link" href="guide.html">怎么导入日历</a>
+      </nav>
       <span class="privacy"><span class="privacy-dot"></span>内容仅在本机处理</span>
     </header>
 
@@ -39,6 +44,18 @@
         </div>
         <div class="input-footer">
           <span>要求文字与文件内容只在当前浏览器处理，不会上传。</span>
+        </div>
+        <div class="deadline-panel" id="deadline-panel" hidden>
+          <strong>识别到的截止时间</strong>
+          <ul id="deadline-list"></ul>
+          <p class="deadline-summary" id="deadline-summary"></p>
+          <div class="deadline-actions">
+            <button class="secondary-button" id="deadline-export" type="button">导出到日历</button>
+            <label class="setting-field inline-term">
+              <span>学期第 1 周周一（识别「第 N 周」用）</span>
+              <input id="assignment-term-start" type="date">
+            </label>
+          </div>
         </div>
       </div>
 
@@ -84,9 +101,11 @@
         </div>
         <div class="result-footer">
           <button class="secondary-button" id="copy-button" type="button">复制未完成清单</button>
+          <button class="secondary-button" id="export-markdown" type="button">导出 Markdown</button>
           <button class="primary-button" id="reset-button" type="button">重新整理</button>
         </div>
         <p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
+        <p class="copy-status" id="export-status" role="status" aria-live="polite"></p>
       </div>
     </section>
 
@@ -95,6 +114,12 @@
       <span>使用 PDF.js 本地读取 PDF，DOCX 在浏览器中解压；不上传、不保存文件。扫描版 PDF 暂不支持 OCR。</span>
     </footer>
   </main>
+  <script src="keli.js"></script>
   <script type="module" src="assignment.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
 </body>
 </html>

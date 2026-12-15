@@ -1,5 +1,11 @@
 {
+  "name": "course-notice-calendar-app",
   "private": true,
+  "description": "课历：把课程通知和课表截图变成日历事件。纯静态站点。",
+  "scripts": {
+    "test": "node tests/keli.test.js",
+    "serve": "python serve.py 8000"
+  },
   "devDependencies": {
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/chi_sim": "1.0.0",

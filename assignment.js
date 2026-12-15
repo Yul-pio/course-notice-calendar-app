@@ -20,6 +20,13 @@ const requirementFileInput = document.querySelector('#requirement-file');
 const submissionFileInput = document.querySelector('#submission-files');
 const submissionFolderInput = document.querySelector('#submission-folder');
 const analyzeButton = document.querySelector('#analyze-button');
+const deadlinePanel = document.querySelector('#deadline-panel');
+const deadlineList = document.querySelector('#deadline-list');
+const deadlineExportButton = document.querySelector('#deadline-export');
+const deadlineSummary = document.querySelector('#deadline-summary');
+const exportMarkdownButton = document.querySelector('#export-markdown');
+const exportStatus = document.querySelector('#export-status');
+const termStartField = document.querySelector('#assignment-term-start');
 
 const MAX_FILE_SIZE = 30 * 1024 * 1024;
 const MAX_DOCX_XML_SIZE = 20 * 1024 * 1024;
@@ -29,7 +36,7 @@ let items = [];
 let submissionFiles = [];
 let extractedDocuments = [];
 
-const sampleAssignment = `实验报告需在6月18日23:59前提交到学习通。
+const sampleAssignment = `实验报告需在本周五 23:59 前提交到学习通。
 报告不少于2500字，PDF格式，文件名为“课程名-学号-姓名”。
 报告需包含实验目的、实验步骤、结果分析和结论。
 评分重点：数据分析占40%，讨论与误差分析占30%，格式规范占20%，按时提交占10%。
@@ -466,6 +473,7 @@ async function analyzeFiles() {
     });
     renderChecklist();
     renderDocumentResults(extractedDocuments);
+    renderDeadlinePanel();
     copyStatus.textContent = '';
     checklistPanel.hidden = false;
     analysisStatus.textContent = extractedDocuments.some((document) => document.error)
@@ -480,8 +488,71 @@ async function analyzeFiles() {
   }
 }
 
+function renderDeadlinePanel() {
+  const text = assignmentInput.value;
+  const result = Keli.parseNotice(text, { termStart: Keli.parseDateInput(termStartField.value) });
+  const deadlines = result.events.filter((event) => event.type !== '其他' || event.deadline);
+  deadlinePanel.hidden = deadlines.length === 0;
+  deadlineList.replaceChildren();
+  if (!deadlines.length) return;
+
+  deadlines.forEach((event) => {
+    const item = document.createElement('li');
+    const date = document.createElement('strong');
+    date.textContent = `${event.date}${event.startTime ? ` ${event.startTime}` : ' 全天'}`;
+    const title = document.createElement('span');
+    title.textContent = `${event.type}${event.title ? ` · ${event.title}` : ''}`;
+    item.append(date, title);
+    if (event.past) {
+      const past = document.createElement('em');
+      past.textContent = '已过期';
+      item.append(past);
+    }
+    deadlineList.append(item);
+  });
+  deadlineSummary.textContent = `从要求里提取到 ${deadlines.length} 个时间点${result.unmatched.length ? `，另有 ${result.unmatched.length} 句没识别出日期` : ''}。导出前请对照原通知核对。`;
+  deadlineExportButton.disabled = false;
+}
+
+deadlineExportButton.addEventListener('click', () => {
+  const result = Keli.parseNotice(assignmentInput.value, { termStart: Keli.parseDateInput(termStartField.value) });
+  const events = result.events.filter((event) => event.type !== '其他' || event.deadline);
+  if (!events.length) return;
+  const ics = Keli.buildEventCalendar(events, {
+    calendarName: '课历 · 作业截止',
+    reminderMinutes: [1440, 120]
+  });
+  Keli.downloadIcs(ics, 'assignment-deadlines.ics');
+  deadlineSummary.textContent = `已下载 ${Keli.countEvents(ics)} 个截止时间。打开文件即可导入日历。`;
+});
+
+exportMarkdownButton.addEventListener('click', () => {
+  if (!items.length) return;
+  const lines = ['# 作业检查清单', '', `> 生成时间：${new Date().toLocaleString('zh-CN')}`, ''];
+  items.forEach((item) => {
+    lines.push(`- [${item.done ? 'x' : ' '}] ${item.text}`);
+    if (item.analysis) lines.push(`  - ${item.analysis}`);
+  });
+  const done = items.filter((item) => item.done).length;
+  lines.push('', `进度：${done} / ${items.length}`);
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '作业检查清单.md';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  exportStatus.textContent = '已导出 Markdown 清单，可粘贴到 Notion / 备忘录。';
+});
+
+termStartField.addEventListener('input', renderDeadlinePanel);
+assignmentInput.addEventListener('input', renderDeadlinePanel);
+
 document.querySelector('#sample-button').addEventListener('click', () => {
   assignmentInput.value = sampleAssignment;
+  renderDeadlinePanel();
   assignmentInput.focus();
 });
 

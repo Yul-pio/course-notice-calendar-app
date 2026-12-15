@@ -198,3 +198,29 @@
   .analyze-action { align-items: flex-start; flex-direction: column; }
   .analyze-action .primary-button { width: 100%; }
 }
+
+/* 截止时间提取面板 */
+.deadline-panel { margin-top: 15px; padding: 14px; border-radius: 11px; background: #f5f7ff; border: 1px solid #e2e8fb; }
+.deadline-panel[hidden] { display: none; }
+.deadline-panel > strong { display: block; margin-bottom: 9px; color: #2c3a4f; font-size: 13px; }
+.deadline-panel ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.deadline-panel li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 7px 10px; border-radius: 7px; background: #fff; font-size: 12px; }
+.deadline-panel li strong { color: var(--blue); font-variant-numeric: tabular-nums; }
+.deadline-panel li span { color: #4c596b; }
+.deadline-panel li em { padding: 1px 6px; border-radius: 5px; background: #eceef2; color: #7d8797; font-size: 10px; font-style: normal; }
+.deadline-summary { margin: 9px 0 0; color: #5b6678; font-size: 11px; line-height: 1.6; }
+.deadline-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 11px; }
+.inline-term { max-width: 220px; }
+.inline-term > span { font-size: 11px; font-weight: 600; color: #4c596b; }
+.inline-term input { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 9px; background: #fff; color: var(--ink); font-size: 12px; }
+.result-footer { flex-wrap: wrap; gap: 10px; }
+
+@media (prefers-color-scheme: dark) {
+  .deadline-panel { background: #1a2232; border-color: #2a3346; }
+  .deadline-panel > strong { color: #e6e9f0; }
+  .deadline-panel li { background: #161c29; }
+  .deadline-panel li span { color: #b7bfd0; }
+  .inline-term input { background: #161c29; border-color: var(--line); color: var(--ink); }
+  .manual-add input { background: #161c29; border-color: var(--line); color: var(--ink); }
+  .copy-status { color: #7fd0aa; }
+}

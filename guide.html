@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>怎么把 .ics 导入日历 - 课历</title>
+  <meta name="description" content="下载 .ics 文件后，在 iPhone、安卓、华为、小米、Windows、Mac 上导入日历的详细步骤，以及常见问题。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .guide { display: grid; gap: 16px; }
+    .guide-card { background: var(--paper); border: 1px solid #e9edf3; border-radius: 16px; padding: 22px; }
+    .guide-card h2 { margin: 0 0 12px; font-size: 16px; }
+    .guide-card ol { margin: 0; padding-left: 20px; color: #4c596b; font-size: 13px; line-height: 1.9; }
+    .guide-card p { margin: 0 0 10px; color: #4c596b; font-size: 13px; line-height: 1.8; }
+    .guide-card p:last-child { margin-bottom: 0; }
+    .guide-card code { padding: 1px 6px; border-radius: 5px; background: #f1f3f8; color: #3c55c8; font-size: 12px; }
+    .guide-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .guide-note { padding: 12px 14px; border-radius: 10px; background: #fff8e9; color: #795b27; font-size: 12px; line-height: 1.75; }
+    .guide-note strong { display: block; margin-bottom: 4px; }
+    .faq-item { padding: 12px 0; border-top: 1px solid var(--line); }
+    .faq-item:first-of-type { border-top: 0; padding-top: 0; }
+    .faq-item summary { color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+    .faq-item p { margin-top: 8px; }
+    @media (prefers-color-scheme: dark) {
+      .guide-card { border-color: #262d3b; }
+      .guide-card ol, .guide-card p { color: #b7bfd0; }
+      .guide-card code { background: #222a3a; color: #9db1ff; }
+      .guide-note { background: #2b2413; color: #d9c08a; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
+      <nav class="nav-links" aria-label="工具">
+        <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+        <a class="nav-link" href="timetable.html">截图导入课表 <span aria-hidden="true">→</span></a>
+        <a class="nav-link" href="assignment.html">作业检查器 <span aria-hidden="true">→</span></a>
+      </nav>
+      <span class="privacy"><span class="privacy-dot"></span>内容仅在本机处理</span>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div class="eyebrow">导入指南</div>
+      <h1 id="page-title">下载的 .ics 怎么进日历</h1>
+      <p>课历只生成日历文件，导入这一步由你的系统日历完成。下面按设备说明。</p>
+    </section>
+
+    <section class="guide" aria-label="导入步骤">
+      <div class="guide-card">
+        <h2>iPhone / iPad / Mac</h2>
+        <div class="guide-note">
+          <strong>最常见的卡点</strong>
+          用 Safari 直接下载后，点开往往只有一个预览，没有「添加」按钮。走下面任意一条路即可。
+        </div>
+        <ol>
+          <li><strong>方法一（推荐）</strong>：下载后点 Safari 右上角下载图标 → 点文件右侧的放大镜「在文件中显示」→ 长按文件 → 共享 → 选择「日历」。</li>
+          <li><strong>方法二</strong>：把 .ics 文件发到自己的邮箱或微信文件传输助手，在邮件/微信里点开 → 选择「添加全部」。</li>
+          <li><strong>方法三</strong>：Mac 上双击 .ics 文件，日历会自动打开并询问导入到哪个日历。</li>
+          <li>导入时建议<strong>新建一个名为「课历」的独立日历</strong>。以后整学期想清掉课表，删掉这个日历就行，不用一条条删。</li>
+          <li>导入后记得在「日历」App 里确认这个日历的提醒通知是打开的。</li>
+        </ol>
+      </div>
+
+      <div class="guide-card">
+        <h2>安卓 / 华为 / 小米 / OPPO / vivo</h2>
+        <ol>
+          <li>下载 .ics 文件后，用系统「文件」应用找到它（一般在 <code>Download</code> 目录）。</li>
+          <li>点击文件，系统会询问用哪个应用打开，选择「日历」。</li>
+          <li>华为：日历 → 右上角菜单 → 导入日程 / 从文件导入。</li>
+          <li>小米：日历 → 更多 → 导入日程，选择下载的 .ics 文件。</li>
+          <li>如果系统日历不支持 .ics，Google 日历 App 一定能用：打开 Google 日历 → 设置 → 导入和导出 → 导入，选择文件。</li>
+          <li>导入后到日历设置里检查「课程提醒」是否开启。</li>
+        </ol>
+      </div>
+
+      <div class="guide-card">
+        <h2>Windows / 网页版</h2>
+        <ol>
+          <li><strong>Outlook</strong>：打开 Outlook → 文件 → 打开和导出 → 导入/导出 → 导入 iCalendar (.ics)。</li>
+          <li><strong>Google 日历（网页）</strong>：左侧栏 → 其他日历旁的「+」→ 导入 → 选择文件 → 选择目标日历 → 导入。</li>
+          <li><strong>Windows 自带日历</strong>：不支持直接导入 .ics，建议改用 Outlook 或 Google 日历。</li>
+        </ol>
+      </div>
+
+      <div class="guide-card">
+        <h2>常见问题</h2>
+        <details class="faq-item" open>
+          <summary>重复导入会出现两份课表吗？</summary>
+          <p>不会。课历给每个事项生成了稳定的唯一标识（UID）。同一份内容再次导入时，日历会识别为同一事件并更新，而不是新建一份。只有你改了标题或日期，它才会被当成新事件。</p>
+        </details>
+        <details class="faq-item">
+          <summary>时间差了几个小时？</summary>
+          <p>课历在文件里写明了时区为 <code>Asia/Shanghai</code>。如果你人在国外或手机时区不是东八区，日历会按你的本地时区换算显示，这是正确行为。课表上的时间本身没有错。</p>
+        </details>
+        <details class="faq-item">
+          <summary>为什么没有提醒？</summary>
+          <p>两种可能：一是导出时你选了「不提醒」，重新导出即可；二是导入后系统日历的通知权限被关了，到系统设置里给日历 App 打开通知。</p>
+        </details>
+        <details class="faq-item">
+          <summary>老师临时停课 / 调课怎么办？</summary>
+          <p>在「截图导入课表」页面找到那门课，展开「停课 / 调课」，加一条停课日期或调课记录后重新导出，再导入一次。停课会写成日历的例外日期，调课会生成一个单独事件，原课程的其他周次不受影响。</p>
+        </details>
+        <details class="faq-item">
+          <summary>学期结束后怎么清掉？</summary>
+          <p>如果导入时建了独立的「课历」日历，直接删掉整个日历即可。否则只能逐条删除——这也是建议用独立日历的原因。</p>
+        </details>
+        <details class="faq-item">
+          <summary>课表改了要整体重来吗？</summary>
+          <p>不用。改完重新导出、重新导入即可：没变的课程会被更新，删掉的课程需要你在日历里手动删（.ics 文件无法表达「删除某条」这个动作）。</p>
+        </details>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <span class="lock-icon" aria-hidden="true">◈</span>
+      <span>课历不接触你的日历账号，导入由你的系统日历完成。</span>
+    </footer>
+  </main>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

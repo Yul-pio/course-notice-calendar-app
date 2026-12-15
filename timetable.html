@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="在浏览器本地识别课表截图，校对课程后导出日历。">
+  <title>截图导入课表 - 课历｜本机 OCR，不上传图片</title>
+  <meta name="description" content="在浏览器本地识别课表截图，网格校对课程后导出到手机和电脑日历。图片不上传。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>截图导入课表 - 课历</title>
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="timetable.css">
 </head>
@@ -14,14 +15,18 @@
   <main class="shell timetable-page">
     <header class="topbar">
       <a class="brand" href="index.html" aria-label="课历首页"><span class="brand-mark">课</span><span>课历</span></a>
-      <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+      <nav class="nav-links" aria-label="工具">
+        <a class="nav-link" href="index.html">课程通知转日历 <span aria-hidden="true">→</span></a>
+        <a class="nav-link" href="assignment.html">作业检查器 <span aria-hidden="true">→</span></a>
+        <a class="nav-link" href="guide.html">怎么导入日历</a>
+      </nav>
       <span class="privacy"><span class="privacy-dot"></span>图片仅在本机识别</span>
     </header>
 
     <section class="intro" aria-labelledby="page-title">
-      <div class="eyebrow">课表导入实验版</div>
+      <div class="eyebrow">课表导入</div>
       <h1 id="page-title">把课表截图变成日历</h1>
-      <p>上传教务系统课表截图，检查识别出的课程，再导入手机或电脑日历。</p>
+      <p>上传教务系统课表截图，在网格里对照核对，再导入手机或电脑日历。</p>
     </section>
 
     <section class="workspace" aria-label="课表截图导入工具">
@@ -60,10 +65,15 @@
             <input id="term-start" type="date">
             <small>按教务系统显示的学期周次填写，日期必须是周一。</small>
           </label>
+          <label class="setting-field">
+            <span>学期总周数</span>
+            <input id="term-weeks" type="number" min="1" max="30" value="20">
+            <small>用于检查周次是否超出学期范围。</small>
+          </label>
           <label class="setting-field period-field">
             <span>每节课的起止时间</span>
             <textarea id="period-times" rows="5" spellcheck="false" placeholder="每行一节，例如：&#10;1=08:00-08:45&#10;2=08:55-09:40&#10;3=10:00-10:45"></textarea>
-            <small>请按本校作息填写。截图里的“01-02节”会用第 1 节开始、第 2 节结束的时间。</small>
+            <small>按本校作息填写。截图里的“01-02节”会用第 1 节开始、第 2 节结束的时间。</small>
           </label>
         </div>
       </div>
@@ -71,15 +81,47 @@
       <div class="panel timetable-results" id="course-panel" hidden>
         <div class="panel-heading">
           <div><span class="step">03</span><h2>核对识别结果</h2></div>
-          <span class="count" id="course-count">0 条记录</span>
+          <div class="heading-actions">
+            <span class="count" id="course-count">0 条记录</span>
+            <div class="view-switch" role="group" aria-label="视图">
+              <button class="switch-button is-active" type="button" data-view="grid" aria-pressed="true">周视图</button>
+              <button class="switch-button" type="button" data-view="list" aria-pressed="false">列表</button>
+            </div>
+          </div>
         </div>
-        <p class="hint timetable-hint">识别可能出错，尤其是课程名、单双周和节次。显示“待确认课程”代表名称未能可靠识别；请逐项对照截图后再导出。</p>
+        <p class="hint timetable-hint">识别可能出错，尤其是课程名、单双周和节次。周视图里红色边框表示时间冲突，黄色表示名称待确认；点格子可跳到对应记录修改。</p>
+
+        <div class="week-grid" id="week-grid" hidden></div>
         <div class="course-list" id="course-list"></div>
+
         <div class="review-summary" id="review-summary" role="status" aria-live="polite"></div>
         <details class="ocr-details">
           <summary>查看 OCR 原文</summary>
           <pre id="ocr-text"></pre>
         </details>
+
+        <div class="export-settings">
+          <label class="setting-field">
+            <span>课前提醒</span>
+            <select id="timetable-reminder">
+              <option value="0">不提醒</option>
+              <option value="10">提前 10 分钟</option>
+              <option value="20">提前 20 分钟</option>
+              <option value="30" selected>提前 30 分钟</option>
+              <option value="60">提前 1 小时</option>
+            </select>
+          </label>
+          <div class="setting-field backup-field">
+            <span>备份与恢复</span>
+            <div class="backup-actions">
+              <button class="secondary-button" id="export-json" type="button">导出备份</button>
+              <label class="secondary-button file-label" for="import-json">导入备份</label>
+              <input class="file-input" id="import-json" type="file" accept="application/json,.json">
+            </div>
+            <small>换电脑或清缓存前先导出备份，避免重新识别。</small>
+          </div>
+        </div>
+
         <div class="result-footer">
           <button class="secondary-button" id="add-course" type="button">＋ 手动添加课程</button>
           <div class="export-controls">
@@ -90,7 +132,7 @@
             <button class="primary-button" id="download-timetable" type="button" disabled>下载日历文件 <span aria-hidden="true">↓</span></button>
           </div>
         </div>
-        <p class="export-note">导出前需填写周一日期和每个课程使用到的节次时间；周次支持 1-8,10-14、单周和双周格式。</p>
+        <p class="export-note">导出前需填写周一日期和每个课程使用到的节次时间；周次支持 1-8,10-14、单周和双周格式。停课会写成日历例外，调课会生成单独事件。</p>
       </div>
       <div class="error-box" id="timetable-error" role="alert" hidden></div>
       <div class="draft-actions">
@@ -101,9 +143,15 @@
 
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
-      <span>实验版：仅支持清晰、带星期标题的课表截图。OCR 结果必须人工核对；暂不保证适配所有学校的版式。</span>
+      <span>仅支持清晰、带星期标题的课表截图。OCR 结果必须人工核对；暂不保证适配所有学校的版式。</span>
     </footer>
   </main>
+  <script src="keli.js"></script>
   <script src="timetable.js" defer></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
 </body>
 </html>

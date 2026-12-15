@@ -1,107 +1,107 @@
 const input = document.querySelector('#notice-input');
 const parseButton = document.querySelector('#parse-button');
 const sampleButton = document.querySelector('#sample-button');
+const clearButton = document.querySelector('#clear-button');
 const resultPanel = document.querySelector('#result-panel');
 const eventsContainer = document.querySelector('#events');
 const eventCount = document.querySelector('#event-count');
 const unmatchedPanel = document.querySelector('#unmatched');
 const unmatchedList = document.querySelector('#unmatched-list');
 const downloadButton = document.querySelector('#download-button');
+const addButton = document.querySelector('#add-button');
+const termStartInput = document.querySelector('#notice-term-start');
+const reminderSelect = document.querySelector('#reminder-preset');
+const calendarNameInput = document.querySelector('#calendar-name');
+const exportSummary = document.querySelector('#export-summary');
+const summaryRow = document.querySelector('#result-summary');
 
-const sampleNotice = `6月12日 23:59 前提交实验报告\n下周五下午2点：英语口语测验\n明天 9:00 交小组作业\n周一前完成第三章阅读`;
-const weekdays = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+const sampleNotice = [
+  '《数据结构》明天 23:59 前提交实验报告到学习通',
+  '下周五下午2点：英语口语测验 地点：外语楼 A201',
+  '后天 9:00 交小组作业',
+  '本周三 14:00-16:00 上机实验',
+  '月底交课程论文，下月15日期末考试',
+  '请同学们互相转告，不要迟到'
+].join('\n');
+
+const TYPE_OPTIONS = ['作业', '考试', '实验', '答辩', '会议', '讲座', '其他'];
+const REMINDER_PRESETS = {
+  none: [],
+  day: [1440],
+  day2h: [1440, 120],
+  day2h30m: [1440, 120, 30]
+};
+
 let events = [];
+let lastUnmatched = [];
 
-function pad(value) { return String(value).padStart(2, '0'); }
-function toDateInput(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
-function validDate(year, month, day) {
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
-}
-
-function parseDate(text, now = new Date()) {
-  let match;
-  if ((match = text.match(/(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?/))) {
-    const date = validDate(Number(match[1]), Number(match[2]), Number(match[3]));
-    return date ? { date, token: match[0] } : null;
-  }
-  if ((match = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日?/)) || (match = text.match(/(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})(?=\s|$|[，,:：])/))) {
-    const month = Number(match[1]);
-    const day = Number(match[2]);
-    let year = now.getFullYear();
-    let date = validDate(year, month, day);
-    if (!date) return null;
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const daysFromToday = Math.round((date - today) / 86400000);
-    if (daysFromToday < -90) date = validDate(++year, month, day);
-    return date ? { date, token: match[0] } : null;
-  }
-  if ((match = text.match(/(今天|今日|明天|明日|后天)/))) {
-    const offset = /后天/.test(match[0]) ? 2 : /明/.test(match[0]) ? 1 : 0;
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-    return { date, token: match[0] };
-  }
-  if ((match = text.match(/(下周|本周|这周|周|星期)([一二三四五六日天])/))) {
-    const target = weekdays[match[2]];
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const mondayOffset = (today.getDay() + 6) % 7;
-    let offset = target - today.getDay();
-    if (match[1] === '下周') offset += 7 - mondayOffset;
-    else if (offset <= 0) offset += 7;
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
-    return { date, token: match[0] };
-  }
-  return null;
-}
-
-function parseTime(text) {
-  const match = text.match(/(上午|下午|晚上|中午)?\s*(\d{1,2})(?::([0-5]\d)|点(?:半|(\d{1,2})分?)?)/);
-  if (!match) return null;
-  let hour = Number(match[2]);
-  const minute = match[3] ? Number(match[3]) : match[0].includes('半') ? 30 : match[4] ? Number(match[4]) : 0;
-  const period = match[1];
-  if ((period === '下午' || period === '晚上') && hour < 12) hour += 12;
-  if (period === '中午' && hour < 11) hour += 12;
-  if (period === '上午' && hour === 12) hour = 0;
-  if (hour > 23 || minute > 59) return null;
-  return { time: `${pad(hour)}:${pad(minute)}`, token: match[0] };
-}
-
-function cleanTitle(line, dateToken, timeToken) {
-  let title = line;
-  if (dateToken) title = title.replace(dateToken, ' ');
-  if (timeToken) title = title.replace(timeToken, ' ');
-  title = title.replace(/(?:截止时间?|截至|最晚|请于|于|前完成|前提交|截止于)/g, ' ')
-    .replace(/^[\s\-—–•·*#：:，,。.!！?？]+|[\s\-—–•·*#：:，,。.!！?？]+$/g, '')
-    .replace(/[\s\-—–•·*#：:，,。.!！?？]{2,}/g, ' ')
-    .trim();
-  return title || '课程安排';
-}
-
-function parseNotice(text) {
-  const parsed = [];
-  const unmatched = [];
-  for (const rawLine of text.split(/\n+/)) {
-    const line = rawLine.replace(/^\s*(?:[-*•·]|\d+[.)、])\s*/, '').trim();
-    if (!line) continue;
-    const dateMatch = parseDate(line);
-    if (!dateMatch) { unmatched.push(line); continue; }
-    const timeMatch = parseTime(line);
-    parsed.push({
-      title: cleanTitle(line, dateMatch.token, timeMatch?.token),
-      date: toDateInput(dateMatch.date),
-      time: timeMatch?.time ?? ''
-    });
-  }
-  return { parsed, unmatched };
+function createId() {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function makeField(type, value, label) {
   const field = document.createElement('input');
   field.type = type;
-  field.value = value;
+  field.value = value ?? '';
   field.setAttribute('aria-label', label);
   return field;
+}
+
+function makeSelect(options, value, label) {
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', label);
+  options.forEach((optionText) => {
+    const option = document.createElement('option');
+    option.value = optionText;
+    option.textContent = optionText;
+    select.append(option);
+  });
+  select.value = value;
+  return select;
+}
+
+function makeLabeled(label, field) {
+  const wrapper = document.createElement('label');
+  wrapper.className = 'field-cell';
+  const caption = document.createElement('span');
+  caption.textContent = label;
+  wrapper.append(caption, field);
+  return wrapper;
+}
+
+function relativeLabel(daysLeft) {
+  if (daysLeft < 0) return { text: `已过 ${Math.abs(daysLeft)} 天`, tone: 'is-past' };
+  if (daysLeft === 0) return { text: '今天', tone: 'is-today' };
+  if (daysLeft === 1) return { text: '明天', tone: 'is-soon' };
+  if (daysLeft <= 3) return { text: `${daysLeft} 天后`, tone: 'is-soon' };
+  return { text: `${daysLeft} 天后`, tone: '' };
+}
+
+function renderSummary() {
+  const deadlines = events.filter((event) => event.deadline).length;
+  const soon = events.filter((event) => {
+    const days = Keli.diffDays(Keli.parseDateInput(event.date) || new Date(), Keli.startOfDay(new Date()));
+    return days >= 0 && days <= 3;
+  }).length;
+  const past = events.filter((event) => event.past).length;
+  summaryRow.hidden = events.length === 0;
+  summaryRow.replaceChildren();
+  if (!events.length) return;
+
+  const chips = [
+    { label: '共', value: `${events.length} 项`, tone: '' },
+    { label: '截止', value: `${deadlines} 项`, tone: deadlines ? 'is-deadline' : '' },
+    { label: '3 天内', value: `${soon} 项`, tone: soon ? 'is-soon' : '' }
+  ];
+  if (past) chips.push({ label: '已过期', value: `${past} 项`, tone: 'is-past' });
+  chips.forEach((chip) => {
+    const element = document.createElement('span');
+    element.className = `chip ${chip.tone}`;
+    element.textContent = `${chip.label} ${chip.value}`;
+    summaryRow.append(element);
+  });
 }
 
 function renderEvents() {
@@ -109,25 +109,102 @@ function renderEvents() {
   events.forEach((event, index) => {
     const row = document.createElement('div');
     row.className = 'event-row';
+    if (event.past) row.classList.add('is-past');
+    if (event.deadline) row.classList.add('is-deadline');
+
     const title = makeField('text', event.title, '事项名称');
     title.maxLength = 120;
     title.placeholder = '事项名称';
     const date = makeField('date', event.date, '事项日期');
-    const time = makeField('time', event.time, '事项时间（可选）');
-    title.addEventListener('input', () => { events[index].title = title.value; });
-    date.addEventListener('input', () => { events[index].date = date.value; });
-    time.addEventListener('input', () => { events[index].time = time.value; });
+    const startTime = makeField('time', event.startTime, '开始时间（留空为全天）');
+    const endTime = makeField('time', event.endTime, '结束时间（可选）');
+    const type = makeSelect(TYPE_OPTIONS, event.type || '其他', '事项类型');
+    const location = makeField('text', event.location, '地点或平台（可选）');
+    location.maxLength = 60;
+    location.placeholder = '地点 / 平台';
+
+    const deadlineLabel = document.createElement('label');
+    deadlineLabel.className = 'inline-check';
+    const deadlineBox = document.createElement('input');
+    deadlineBox.type = 'checkbox';
+    deadlineBox.checked = Boolean(event.deadline);
+    deadlineBox.setAttribute('aria-label', '这是截止时间');
+    const deadlineText = document.createElement('span');
+    deadlineText.textContent = '截止';
+    deadlineLabel.append(deadlineBox, deadlineText);
+
+    const meta = document.createElement('div');
+    meta.className = 'event-meta';
+    const badge = document.createElement('span');
+    const relative = relativeLabel(event.daysLeft ?? 0);
+    badge.className = `badge ${relative.tone}`;
+    badge.textContent = relative.text;
+    meta.append(badge);
+    if (event.source && event.source !== event.title) {
+      const source = document.createElement('span');
+      source.className = 'event-source';
+      source.textContent = event.source;
+      source.title = event.source;
+      meta.append(source);
+    }
+
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'remove-button';
     remove.textContent = '×';
     remove.setAttribute('aria-label', `删除${event.title || '事项'}`);
-    remove.addEventListener('click', () => { events.splice(index, 1); renderEvents(); });
-    row.append(title, date, time, remove);
+
+    const sync = () => {
+      event.title = title.value;
+      event.date = date.value;
+      event.startTime = startTime.value;
+      event.endTime = endTime.value;
+      event.type = type.value;
+      event.location = location.value;
+      event.deadline = deadlineBox.checked;
+      event.allDay = !startTime.value;
+      const parsed = Keli.parseDateInput(event.date);
+      event.past = parsed ? Keli.diffDays(parsed, Keli.startOfDay(new Date())) < 0 : false;
+      event.daysLeft = parsed ? Keli.diffDays(parsed, Keli.startOfDay(new Date())) : 0;
+      row.classList.toggle('is-past', event.past);
+      row.classList.toggle('is-deadline', event.deadline);
+      const next = relativeLabel(event.daysLeft);
+      badge.className = `badge ${next.tone}`;
+      badge.textContent = next.text;
+      renderSummary();
+      updateExportState();
+    };
+
+    [title, date, startTime, endTime, location].forEach((field) => field.addEventListener('input', sync));
+    type.addEventListener('change', sync);
+    deadlineBox.addEventListener('change', sync);
+    remove.addEventListener('click', () => {
+      events.splice(index, 1);
+      renderEvents();
+    });
+
+    const grid = document.createElement('div');
+    grid.className = 'event-grid';
+    grid.append(
+      makeLabeled('事项', title),
+      makeLabeled('日期', date),
+      makeLabeled('开始', startTime),
+      makeLabeled('结束', endTime),
+      makeLabeled('类型', type),
+      makeLabeled('地点', location)
+    );
+
+    const foot = document.createElement('div');
+    foot.className = 'event-foot';
+    foot.append(meta, deadlineLabel, remove);
+
+    row.append(grid, foot);
     eventsContainer.append(row);
   });
+
   eventCount.textContent = `${events.length} 项`;
-  downloadButton.disabled = events.length === 0;
+  renderSummary();
+  updateExportState();
 }
 
 function showUnmatched(lines) {
@@ -140,65 +217,83 @@ function showUnmatched(lines) {
   unmatchedPanel.hidden = lines.length === 0;
 }
 
-sampleButton.addEventListener('click', () => { input.value = sampleNotice; input.focus(); });
-parseButton.addEventListener('click', () => {
+function updateExportState() {
+  const valid = events.filter((event) => event.title.trim() && Keli.parseDateInput(event.date));
+  downloadButton.disabled = valid.length === 0;
+  if (!events.length) {
+    exportSummary.textContent = '';
+    return;
+  }
+  const skipped = events.length - valid.length;
+  const preset = reminderSelect.value;
+  const reminderText = preset === 'none' ? '不带提醒'
+    : `提前 ${REMINDER_PRESETS[preset].map((m) => (m >= 1440 ? `${m / 1440} 天` : m >= 60 ? `${m / 60} 小时` : `${m} 分钟`)).join('、')} 提醒`;
+  exportSummary.textContent = skipped
+    ? `将导出 ${valid.length} 项（${skipped} 项缺少标题或日期被跳过），${reminderText}。`
+    : `将导出 ${valid.length} 项，${reminderText}。`;
+}
+
+function runParse() {
   if (!input.value.trim()) { input.focus(); return; }
-  const result = parseNotice(input.value);
-  events = result.parsed;
+  const termStart = Keli.parseDateInput(termStartInput.value);
+  const result = Keli.parseNotice(input.value, { termStart });
+  events = result.events.map((event) => ({ ...event, id: createId() }));
+  lastUnmatched = result.unmatched;
   renderEvents();
   showUnmatched(result.unmatched);
   resultPanel.hidden = false;
   resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+sampleButton.addEventListener('click', () => {
+  input.value = sampleNotice;
+  termStartInput.value = Keli.toDateInput(Keli.addDays(Keli.startOfDay(new Date()), -((new Date().getDay() + 6) % 7)));
+  input.focus();
 });
 
-document.querySelector('#add-button').addEventListener('click', () => {
-  events.push({ title: '', date: toDateInput(new Date()), time: '' });
+clearButton.addEventListener('click', () => {
+  input.value = '';
+  events = [];
+  lastUnmatched = [];
   renderEvents();
-  const titleField = eventsContainer.lastElementChild?.querySelector('input');
-  titleField?.focus();
+  showUnmatched([]);
+  resultPanel.hidden = true;
+  input.focus();
 });
 
-function escapeIcs(value) {
-  return String(value).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
-}
-function compactDate(date) { return date.replaceAll('-', ''); }
-function compactDateTime(date, time) { return `${compactDate(date)}T${time.replace(':', '')}00`; }
+parseButton.addEventListener('click', runParse);
 
-function makeCalendar() {
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Keli//Course Notice Calendar//ZH-CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-  events.forEach((event, index) => {
-    if (!event.title.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) return;
-    const uid = `${Date.now()}-${index}-${Math.random().toString(36).slice(2)}@keli.local`;
-    lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${stamp}`, `SUMMARY:${escapeIcs(event.title.trim())}`);
-    if (event.time) {
-      const start = new Date(`${event.date}T${event.time}:00`);
-      if (Number.isNaN(start.getTime())) return;
-      const end = new Date(start.getTime() + 60 * 60 * 1000);
-      const endDate = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
-      const endTime = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
-      lines.push(`DTSTART:${compactDateTime(event.date, event.time)}`, `DTEND:${compactDateTime(endDate, endTime)}`);
-    } else {
-      const next = new Date(`${event.date}T00:00:00`);
-      next.setDate(next.getDate() + 1);
-      lines.push(`DTSTART;VALUE=DATE:${compactDate(event.date)}`, `DTEND;VALUE=DATE:${compactDate(toDateInput(next))}`);
-    }
-    lines.push('END:VEVENT');
+addButton.addEventListener('click', () => {
+  const today = Keli.startOfDay(new Date());
+  events.push({
+    id: createId(), title: '', date: Keli.toDateInput(today), startTime: '', endTime: '',
+    allDay: true, deadline: false, type: '其他', location: '', course: '', source: '',
+    past: false, daysLeft: 0
   });
-  lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
-}
+  renderEvents();
+  eventsContainer.lastElementChild?.querySelector('input')?.focus();
+});
+
+reminderSelect.addEventListener('change', updateExportState);
+calendarNameInput.addEventListener('input', updateExportState);
 
 downloadButton.addEventListener('click', () => {
-  if (events.length === 0) return;
-  const calendar = makeCalendar();
-  const blob = new Blob([calendar], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'course-events.ics';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  const valid = events.filter((event) => event.title.trim() && Keli.parseDateInput(event.date));
+  if (!valid.length) return;
+  const reminders = REMINDER_PRESETS[reminderSelect.value] ?? REMINDER_PRESETS.day2h;
+  const ics = Keli.buildEventCalendar(valid, {
+    calendarName: calendarNameInput.value.trim() || '课历 · 课程事项',
+    reminderMinutes: reminders
+  });
+  Keli.downloadIcs(ics, 'course-events.ics');
+  exportSummary.textContent = `已下载 ${Keli.countEvents(ics)} 个事项。打开文件即可导入日历；重复导入不会产生重复日程。`;
+});
+
+input.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') runParse();
+});
+
+// 粘贴后自动解析，省一次点击
+input.addEventListener('paste', () => {
+  setTimeout(() => { if (input.value.trim().length > 12) runParse(); }, 50);
 });
