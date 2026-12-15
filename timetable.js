@@ -1,4 +1,4 @@
-import { normalizeText, parseScheduleLines, getCourseWeeks, parsePeriodTimes, extractTextLines, scoreParsedCourses } from './timetable-parser.mjs';
+import { normalizeText, parseScheduleLines, getCourseWeeks, parsePeriodTimes, extractTextLines, scoreParsedCourses, extractTimeBands, estimatePeriodTimes } from './timetable-parser.mjs';
 
 const imageInput = document.querySelector('#timetable-image');
 const preview = document.querySelector('#image-preview');
@@ -16,6 +16,7 @@ const ocrText = document.querySelector('#ocr-text');
 const reviewSummary = document.querySelector('#review-summary');
 const reviewConfirmed = document.querySelector('#review-confirmed');
 const exportBlocker = document.querySelector('#export-blocker');
+const autoTimeNote = document.querySelector('#auto-time-note');
 const draftStatus = document.querySelector('#draft-status');
 const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 const draftStorageKey = 'keli-timetable-draft-v1';
@@ -413,6 +414,31 @@ async function prepareImage(file, { contrast = false } = {}) {
   return canvas;
 }
 
+function applyDetectedTimeBands(ocrLines) {
+  if (!autoTimeNote) return;
+  const bands = extractTimeBands(ocrLines);
+  if (!bands.length) {
+    autoTimeNote.hidden = true;
+    autoTimeNote.textContent = '';
+    return;
+  }
+  const labels = bands.map((band) => `${band.start}-${band.end}`).join('、');
+  const maxPeriod = Math.max(0, ...courses.map((course) => Math.max(Number(course.sectionStart) || 0, Number(course.sectionEnd) || 0)));
+  const existing = periodTimesInput.value.trim();
+  if (!existing && maxPeriod > 0) {
+    const generated = estimatePeriodTimes(bands, maxPeriod);
+    if (generated.length) {
+      periodTimesInput.value = generated.join('\n');
+      autoTimeNote.hidden = false;
+      autoTimeNote.textContent = `已从截图左侧识别到时间：${labels}，并自动生成 ${generated.length} 节参考作息。小节课间如有固定铃点，可直接在下方修改。`;
+      return;
+    }
+  }
+  autoTimeNote.hidden = false;
+  autoTimeNote.textContent = existing
+    ? `已从截图左侧识别到时间：${labels}；当前保留你之前填写的作息。`
+    : `已从截图左侧识别到时间：${labels}。请按课程用到的节次补充下方作息。`;
+}
 function shouldRetryOcr(parsedCourses) {
   if (!parsedCourses.length) return true;
   const flagged = parsedCourses.filter((course) => course.name === '待确认课程' || !getCourseWeeks(course).length).length;
@@ -434,6 +460,7 @@ imageInput.addEventListener('change', () => {
     return;
   }
   selectedFile = file;
+  if (autoTimeNote) autoTimeNote.hidden = true;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(file);
   previewImage.src = previewUrl;
@@ -501,6 +528,7 @@ recognizeButton.addEventListener('click', async () => {
       statusLabel.textContent = '识别完成，但需要手动补充';
       return;
     }
+    applyDetectedTimeBands(extractTextLines(bestData));
     renderCourses();
     statusLabel.textContent = `识别完成，找到 ${courses.length} 条课程记录；请逐项核对。`;
   } catch (error) {
@@ -554,6 +582,10 @@ document.querySelector('#clear-draft').addEventListener('click', () => {
   coursePanel.hidden = true;
   clearError();
   draftStatus.textContent = '本机草稿已清除';
+  if (autoTimeNote) {
+    autoTimeNote.hidden = true;
+    autoTimeNote.textContent = '';
+  }
   updateExportAvailability();
 });
 

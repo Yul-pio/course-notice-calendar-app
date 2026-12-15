@@ -7,6 +7,8 @@ import {
   parsePeriodTimes,
   extractTextLines,
   parseScheduleLines,
+  extractTimeBands,
+  estimatePeriodTimes,
   scoreParsedCourses
 } from '../timetable-parser.mjs';
 
@@ -174,6 +176,29 @@ test('parses compact bracket timetable style with noisy weekday headers and inli
     [4, 'Web前端开发', '1-13', 1, 3]
   ]);
   assert.equal(courses[1].room, '崇智楼506');
+});
+test('extracts left-column time bands and prefills estimated period times', () => {
+  const words = [
+    word('08:00-09:30', 20, 150, 180, 205),
+    word('09:40-12:00', 20, 150, 520, 545),
+    word('08:00-09:30', 20, 150, 190, 215)
+  ];
+  const bands = extractTimeBands(words);
+  assert.deepEqual(bands, [
+    { start: '08:00', end: '09:30' },
+    { start: '09:40', end: '12:00' }
+  ]);
+  assert.deepEqual(estimatePeriodTimes(bands, 5), [
+    '1=08:00-08:45',
+    '2=08:45-09:30',
+    '3=09:40-10:27',
+    '4=10:27-11:13',
+    '5=11:13-12:00'
+  ]);
+  assert.deepEqual(estimatePeriodTimes([
+    { start: '08:00', end: '08:45' },
+    { start: '08:55', end: '09:40' }
+  ], 2), ['1=08:00-08:45', '2=08:55-09:40']);
 });
 test('scores complete courses higher than provisional or unreadable rows', () => {
   const complete = { name: '高等数学', day: 0, weeks: '1-16', sectionStart: 1, sectionEnd: 2, room: '崇智楼506' };

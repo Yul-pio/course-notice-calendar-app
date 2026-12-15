@@ -482,6 +482,102 @@ export function parsePeriodTimes(value) {
   return periods;
 }
 
+function clockToMinutes(hourText, minuteText) {
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+function minutesToClock(totalMinutes) {
+  const hour = Math.floor(totalMinutes / 60);
+  const minute = totalMinutes % 60;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+export function extractTimeBands(ocrWords) {
+  if (!Array.isArray(ocrWords) || !ocrWords.length) return [];
+  const rows = groupWordsIntoRows(ocrWords);
+  const found = [];
+  const seen = new Set();
+  for (const row of rows) {
+    const text = row.words.map((word) => word.text).join('')
+      .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 65248))
+      .replace(/[：]/g, ':')
+      .replace(/[至到~～—–－]/g, '-');
+    const pattern = /(\d{1,2}):(\d{1,2})\s*-\s*(\d{1,2}):(\d{1,2})/g;
+    let match;
+    while ((match = pattern.exec(text))) {
+      const startMinutes = clockToMinutes(match[1], match[2]);
+      const endMinutes = clockToMinutes(match[3], match[4]);
+      if (startMinutes == null || endMinutes == null || endMinutes <= startMinutes) continue;
+      const start = minutesToClock(startMinutes);
+      const end = minutesToClock(endMinutes);
+      const key = `${start}-${end}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push({ start, end, startMinutes, endMinutes, y: row.cy });
+    }
+  }
+  return found.sort((a, b) => a.startMinutes - b.startMinutes || a.y - b.y)
+    .map(({ start, end }) => ({ start, end }));
+}
+
+export function estimatePeriodTimes(bands, maxPeriod) {
+  const limit = Math.max(0, Math.min(20, Math.floor(Number(maxPeriod) || 0)));
+  if (!Array.isArray(bands) || !bands.length || !limit) return [];
+  const valid = bands.map((band) => {
+    const start = String(band.start || '').match(/^(\d{1,2}):(\d{2})$/);
+    const end = String(band.end || '').match(/^(\d{1,2}):(\d{2})$/);
+    const startMinutes = start ? clockToMinutes(start[1], start[2]) : null;
+    const endMinutes = end ? clockToMinutes(end[1], end[2]) : null;
+    return startMinutes != null && endMinutes != null && endMinutes > startMinutes
+      ? { startMinutes, endMinutes, duration: endMinutes - startMinutes }
+      : null;
+  }).filter(Boolean);
+  if (!valid.length) return [];
+
+  const selected = valid.slice(0, limit);
+  const totalDuration = selected.reduce((sum, band) => sum + band.duration, 0);
+  const rawCounts = selected.map((band) => (band.duration / totalDuration) * limit);
+  const counts = rawCounts.map((value) => Math.max(1, Math.floor(value)));
+  let remainder = limit - counts.reduce((sum, count) => sum + count, 0);
+  if (remainder > 0) {
+    const order = rawCounts.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+      .sort((a, b) => b.fraction - a.fraction);
+    for (let index = 0; index < remainder; index += 1) counts[order[index % order.length].index] += 1;
+  } else {
+    while (remainder < 0) {
+      let changed = false;
+      for (let index = counts.length - 1; index >= 0 && remainder < 0; index -= 1) {
+        if (counts[index] > 1) {
+          counts[index] -= 1;
+          remainder += 1;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  const lines = [];
+  let period = 1;
+  selected.forEach((band, index) => {
+    const count = counts[index];
+    for (let offset = 1; offset <= count; offset += 1) {
+      const startMinutes = offset === 1
+        ? band.startMinutes
+        : Math.round(band.startMinutes + (band.duration * (offset - 1)) / count);
+      const endMinutes = offset === count
+        ? band.endMinutes
+        : Math.round(band.startMinutes + (band.duration * offset) / count);
+      if (endMinutes <= startMinutes) continue;
+      lines.push(`${period}=${minutesToClock(startMinutes)}-${minutesToClock(endMinutes)}`);
+      period += 1;
+    }
+  });
+  return lines;
+}
 export function extractTextLines(data) {
   return (data.blocks || []).flatMap((block) => block.paragraphs || [])
     .flatMap((paragraph) => paragraph.lines || [])
