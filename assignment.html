@@ -73,7 +73,7 @@
 
       <div class="panel checklist-panel" id="checklist-panel" hidden>
         <div class="panel-heading result-heading">
-          <div><span class="step">03</span><h2>作业要求检查</h2></div>
+          <div><span class="step">03</span><h2>作业要求核对清单</h2></div>
           <span class="count" id="progress-count">0 / 0 项完成</span>
         </div>
         <div class="analysis-summary" id="analysis-summary">
@@ -83,7 +83,11 @@
           <div class="summary-card is-manual"><span>人工确认</span><strong id="summary-manual">0</strong></div>
         </div>
         <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
-        <p class="hint">“匹配线索”只表示找到可见证据；“需留意”可能是漏项，也可能是措辞不同；“人工确认”表示本地规则判断不了。</p>
+        <div class="checklist-toolbar">
+          <div class="category-filters" id="category-filters" role="group" aria-label="按类别筛选要求"></div>
+          <span class="filter-summary" id="filter-summary">按类别快速筛选</span>
+        </div>
+        <p class="hint check-explainer">“匹配线索”只表示找到可见证据；“需留意”可能漏项或措辞不同；“人工确认”表示需要你自己对照原文。</p>
         <div class="checklist" id="checklist"></div>
         <div class="document-results" id="document-results" hidden></div>
         <div class="manual-add">

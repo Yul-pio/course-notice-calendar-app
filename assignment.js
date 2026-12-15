@@ -2,6 +2,8 @@ import * as pdfjsLib from './vendor/pdfjs/pdf.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.mjs', import.meta.url).href;
 
+import { categoriesFor, splitRequirements, toneForCategory, categoryOrder } from './assignment-classifier.mjs';
+
 const assignmentInput = document.querySelector('#assignment-input');
 const checklistPanel = document.querySelector('#checklist-panel');
 const checklist = document.querySelector('#checklist');
@@ -20,6 +22,8 @@ const requirementFileInput = document.querySelector('#requirement-file');
 const submissionFileInput = document.querySelector('#submission-files');
 const submissionFolderInput = document.querySelector('#submission-folder');
 const analyzeButton = document.querySelector('#analyze-button');
+const categoryFilters = document.querySelector('#category-filters');
+const filterSummary = document.querySelector('#filter-summary');
 
 const MAX_FILE_SIZE = 30 * 1024 * 1024;
 const MAX_DOCX_XML_SIZE = 20 * 1024 * 1024;
@@ -28,31 +32,14 @@ const MAX_PDF_PAGES = 300;
 let items = [];
 let submissionFiles = [];
 let extractedDocuments = [];
+let activeCategory = '全部';
 
 const sampleAssignment = `实验报告需在6月18日23:59前提交到学习通。
 报告不少于2500字，PDF格式，文件名为“课程名-学号-姓名”。
 报告需包含实验目的、实验步骤、结果分析和结论。
+请独立完成，引用他人观点需注明出处。
 评分重点：数据分析占40%，讨论与误差分析占30%，格式规范占20%，按时提交占10%。
 另外需上传原始数据表（Excel）和实验截图。`;
-
-const labels = [
-  { name: '时间要求', pattern: /截止|截至|最晚|之前|前提交|前完成|于.{0,12}(提交|上传|交)|\d{1,2}月\d{1,2}日|20\d{2}[-./年]/ },
-  { name: '评分重点', pattern: /评分|分值|占\s*\d+%|占比|评分标准|评价标准|考察重点|评分重点/ },
-  { name: '格式要求', pattern: /格式|字数|不少于|不超过|页数|字体|行距|文件名|命名|pdf|word|docx|pptx|xlsx|a4|参考文献|引用/i },
-  { name: '提交材料', pattern: /提交|上传|交作业|附件|需交|需提交|需上传|报告|论文|截图|原始数据|源代码|源码|视频|演示文稿/ }
-];
-
-function categoriesFor(text) {
-  const found = labels.filter((label) => label.pattern.test(text)).map((label) => label.name);
-  return found.length ? found : ['其他要求'];
-}
-
-function splitRequirements(text) {
-  return text
-    .split(/\n+|(?<=[。！？；;])\s*|(?<=[，,])(?=(?:必须|需|应|不|至少|最多|不少于|不超过|PDF|Word|文件名|命名|提交|上传|截止|格式|评分|字数))/i)
-    .map((part) => part.replace(/^\s*(?:[-*•·]|\d+[.)、])\s*/, '').trim())
-    .filter(Boolean);
-}
 
 function extensionOf(name) {
   return name.toLowerCase().split('.').pop() ?? '';
@@ -282,7 +269,22 @@ function analyzeRequirement(text, documents) {
   if (/原始数据|截图|附件|源代码|源码|演示文稿|视频|电子表格/.test(text)) {
     addCheck('manual', '请逐个核对附件或截图；当前版本只读取 PDF / DOCX 正文，不能确认嵌入图片或独立附件是否齐全。');
   }
-  if (!checks.length) addCheck('manual', '当前规则无法可靠判断，请人工核对。');
+  if (/原创|独立完成|不得抄袭|禁止抄袭|查重|重复率|引用|参考文献|注明出处|学术诚信/.test(text)) {
+    addCheck('manual', '请确认是否按要求独立完成、规范引用并注明出处；当前工具无法验证原创性和引用格式。');
+  }
+  if (/小组|组队|团队|成员|分工|每组|组长|合作完成/.test(text)) {
+    addCheck('manual', '请核对小组人数、成员信息和分工是否已按要求写清楚。');
+  }
+  if (/答辩|汇报|展示|演讲|讲解|路演/.test(text)) {
+    addCheck('manual', '请核对汇报时长、展示文件、场地或线上安排以及答辩顺序。');
+  }
+  if (/学习通|超星|雨课堂|智慧树|邮箱|邮件|发送至|发送到|提交到|上传到|上传至|提交平台|平台提交|群文件|钉钉|企业微信/.test(text)) {
+    addCheck('manual', '请确认提交平台或收件人无误，并在提交后保留成功凭证。');
+  }
+  if (/迟交|逾期|补交|晚交|每天扣|扣\s*\d+\s*%|取消资格|不予接收/.test(text)) {
+    addCheck('manual', '请留意迟交扣分或不予接收规则，尽量提前完成提交。');
+  }
+  if (!checks.length) addCheck('manual', '这类补充要求暂时无法自动判断，请对照原文确认是否完成。');
   const status = checks.some((check) => check.status === 'attention')
     ? 'attention'
     : checks.some((check) => check.status === 'manual') ? 'manual' : 'matched';
@@ -292,11 +294,69 @@ function analyzeRequirement(text, documents) {
   };
 }
 
+function getVisibleItems() {
+  if (activeCategory === '全部') return items;
+  return items.filter((item) => item.categories.includes(activeCategory));
+}
+
+function renderCategoryFilters() {
+  categoryFilters.replaceChildren();
+  const counts = new Map();
+  items.forEach((item) => {
+    [...new Set(item.categories)].forEach((category) => {
+      counts.set(category, (counts.get(category) || 0) + 1);
+    });
+  });
+  const categories = [...counts.keys()].sort((a, b) => categoryOrder(a) - categoryOrder(b));
+  if (activeCategory !== '全部' && !counts.has(activeCategory)) activeCategory = '全部';
+
+  const createChip = (name, count, toneClass) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `filter-chip ${toneClass}${activeCategory === name ? ' is-active' : ''}`;
+    button.setAttribute('aria-pressed', String(activeCategory === name));
+    const dot = document.createElement('span');
+    dot.className = 'filter-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    text.textContent = name;
+    const badge = document.createElement('span');
+    badge.className = 'filter-count';
+    badge.textContent = count;
+    button.append(dot, text, badge);
+    button.addEventListener('click', () => {
+      activeCategory = name;
+      renderChecklist();
+    });
+    return button;
+  };
+
+  categoryFilters.append(createChip('全部', items.length, 'is-all'));
+  categories.forEach((category) => {
+    categoryFilters.append(createChip(category, counts.get(category), `tone-${toneForCategory(category)}`));
+  });
+  const visibleCount = activeCategory === '全部' ? items.length : items.filter((item) => item.categories.includes(activeCategory)).length;
+  filterSummary.textContent = activeCategory === '全部'
+    ? `共 ${items.length} 项，点击类别可快速筛选`
+    : `${activeCategory} · 显示 ${visibleCount} 项`;
+}
+
 function renderChecklist() {
+  renderCategoryFilters();
   checklist.replaceChildren();
+  const visibleItems = getVisibleItems();
+  if (!visibleItems.length) {
+    const empty = document.createElement('div');
+    empty.className = 'check-empty';
+    empty.textContent = '这个类别下暂时没有事项。';
+    checklist.append(empty);
+  }
+
   items.forEach((item, index) => {
+    if (activeCategory !== '全部' && !item.categories.includes(activeCategory)) return;
+    const primaryTone = toneForCategory(item.categories[0]);
     const row = document.createElement('div');
-    row.className = `check-item${item.done ? ' is-done' : ''}`;
+    row.className = `check-item tone-${primaryTone}${item.done ? ' is-done' : ''}`;
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.checked = item.done;
@@ -317,7 +377,7 @@ function renderChecklist() {
     tags.className = 'check-tags';
     item.categories.forEach((category) => {
       const tag = document.createElement('span');
-      tag.className = `check-tag${category === '时间要求' ? ' is-key' : ''}`;
+      tag.className = `check-tag tone-${toneForCategory(category)}`;
       tag.textContent = category;
       tags.append(tag);
     });
@@ -332,7 +392,8 @@ function renderChecklist() {
 
     if (item.analysis) {
       const note = document.createElement('small');
-      note.className = `match-note${item.status === 'attention' ? ' is-warning' : ''}`;
+      const noteStatus = item.status || 'manual';
+      note.className = `match-note is-${noteStatus}`;
       note.textContent = item.analysis;
       row.append(note);
     }
@@ -358,7 +419,6 @@ function renderChecklist() {
   summaryAttention.textContent = items.filter((item) => item.status === 'attention').length;
   summaryManual.textContent = items.filter((item) => !item.status || item.status === 'manual').length;
 }
-
 function renderSelectedFiles() {
   selectedFilesList.replaceChildren();
   selectedFilesList.hidden = submissionFiles.length === 0;
@@ -464,6 +524,7 @@ async function analyzeFiles() {
         analysis: comparison?.message,
       };
     });
+    activeCategory = '全部';
     renderChecklist();
     renderDocumentResults(extractedDocuments);
     copyStatus.textContent = '';
@@ -538,6 +599,7 @@ function addItem() {
   }
   items.push({ text, categories: categoriesFor(text), done: false, status: 'manual' });
   field.value = '';
+  activeCategory = '全部';
   renderChecklist();
   field.focus();
 }
@@ -548,7 +610,7 @@ document.querySelector('#manual-item').addEventListener('keydown', (event) => {
 });
 
 document.querySelector('#copy-button').addEventListener('click', async () => {
-  const remaining = items.filter((item) => !item.done).map((item) => `□ ${item.text}`).join('\n');
+  const remaining = items.filter((item) => !item.done).map((item) => `□ [${item.categories[0]}] ${item.text}`).join('\n');
   if (!remaining) {
     copyStatus.textContent = '清单已全部完成。';
     return;

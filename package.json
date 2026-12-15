@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "node --test tests/*.test.cjs"
+    "test": "node --test tests/*.test.cjs tests/*.test.mjs"
   },
   "devDependencies": {
     "@tesseract.js-data/eng": "1.0.0",
