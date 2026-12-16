@@ -23,6 +23,14 @@
   const downloadSuccess = document.querySelector('#download-success');
   const downloadDetail = document.querySelector('#download-detail');
   const importGuide = document.querySelector('#import-guide');
+  const statOverdue = document.querySelector('#stat-overdue');
+  const statWeek = document.querySelector('#stat-week');
+  const statNext = document.querySelector('#stat-next');
+  const statLater = document.querySelector('#stat-later');
+  const announcementScope = document.querySelector('#announcement-scope');
+  const announcementOutput = document.querySelector('#announcement-output');
+  const copyAnnouncementButton = document.querySelector('#copy-announcement');
+  const copyAnnouncementStatus = document.querySelector('#copy-announcement-status');
 
   function pad(value) { return String(value).padStart(2, '0'); }
   function toDateInput(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
@@ -42,6 +50,7 @@
 
   function hideDownloadFeedback() {
     if (downloadSuccess) downloadSuccess.hidden = true;
+    if (copyAnnouncementStatus) copyAnnouncementStatus.textContent = '';
   }
 
   function makeField(type, value, label, className = '') {
@@ -53,6 +62,109 @@
     return field;
   }
 
+  function startOfDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  function addDays(date, days) {
+    const result = new Date(date);
+    result.setDate(result.getDate() + days);
+    return result;
+  }
+
+  function currentWeekBounds(now = new Date()) {
+    const today = startOfDay(now);
+    const monday = addDays(today, -((today.getDay() + 6) % 7));
+    return { monday, nextMonday: addDays(monday, 7), nextNextMonday: addDays(monday, 14) };
+  }
+
+  function eventBucket(event, now = new Date()) {
+    if (!eventIsValid(event)) return 'later';
+    if (isPastEvent(event, now)) return 'overdue';
+    const date = startOfDay(new Date(`${event.date}T00:00:00`));
+    const { monday, nextMonday, nextNextMonday } = currentWeekBounds(now);
+    if (date >= monday && date < nextMonday) return 'week';
+    if (date >= nextMonday && date < nextNextMonday) return 'next';
+    return 'later';
+  }
+
+  function formatMonthDay(date) {
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+
+  function weekdayLabel(date) {
+    return `周${['日', '一', '二', '三', '四', '五', '六'][date.getDay()]}`;
+  }
+
+  function updateDeadlineOverview() {
+    if (!statOverdue || !statWeek || !statNext || !statLater) return;
+    const counts = { overdue: 0, week: 0, next: 0, later: 0 };
+    events.forEach((event) => { counts[eventBucket(event, new Date())] += 1; });
+    statOverdue.textContent = counts.overdue;
+    statWeek.textContent = counts.week;
+    statNext.textContent = counts.next;
+    statLater.textContent = counts.later;
+  }
+
+  function buildAnnouncement(scope = 'unfinished', now = new Date()) {
+    const validEvents = events.filter(eventIsValid).sort((a, b) => `${a.date}T${a.time || '23:59'}`.localeCompare(`${b.date}T${b.time || '23:59'}`));
+    const todayText = toDateInput(startOfDay(now));
+    const filtered = validEvents.filter((event) => {
+      const bucket = eventBucket(event, now);
+      if (scope === 'week') return bucket === 'week';
+      if (scope === 'next') return bucket === 'next';
+      if (scope === 'today') return event.date === todayText && !isPastEvent(event, now);
+      return !isPastEvent(event, now);
+    });
+    const titles = {
+      unfinished: '近期截止提醒',
+      week: '本周截止提醒',
+      next: '下周截止提醒',
+      today: '今日截止提醒'
+    };
+    const lines = [`【课历 · ${titles[scope] || titles.unfinished}】`];
+    if (scope === 'week' || scope === 'next') {
+      const { monday, nextMonday, nextNextMonday } = currentWeekBounds(now);
+      const start = scope === 'week' ? monday : nextMonday;
+      const end = scope === 'week' ? nextMonday : nextNextMonday;
+      lines.push(`${formatMonthDay(start)}—${formatMonthDay(addDays(end, -1))}`);
+    }
+    lines.push('');
+    if (!filtered.length) {
+      lines.push('当前范围没有需要提醒的截止事项。');
+    } else {
+      lines.push('请同学们对照以下事项，按时提交：', '');
+      filtered.forEach((event, index) => {
+        const date = new Date(`${event.date}T00:00:00`);
+        const timeText = event.time ? ` ${event.time}` : ' 全天';
+        lines.push(`${index + 1}. ${formatMonthDay(date)}（${weekdayLabel(date)}）${timeText}｜${event.title.trim() || '未命名事项'}`);
+      });
+      lines.push('', '请提前安排，最终以老师通知为准。');
+    }
+    return lines.join('\n');
+  }
+
+  function renderAnnouncement() {
+    if (!announcementOutput) return;
+    announcementOutput.value = buildAnnouncement(announcementScope?.value || 'unfinished', new Date());
+  }
+
+  async function copyTextFromElement(text, element) {
+    if (!text) return false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      element.focus();
+      element.select();
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    }
+  }
   function eventIsValid(event) {
     return Boolean(event.title.trim()) && /^\d{4}-\d{2}-\d{2}$/.test(event.date) && !Number.isNaN(new Date(`${event.date}T00:00:00`).getTime());
   }
@@ -77,6 +189,8 @@
     if (resultStatus) resultStatus.textContent = parts.join(' · ');
     eventCount.textContent = `${events.length} 项`;
     downloadButton.disabled = valid === 0;
+    updateDeadlineOverview();
+    renderAnnouncement();
   }
 
   function createEventField(labelText, inputElement, extraClass = '') {
@@ -220,6 +334,22 @@
 
   if (reminderSelect) {
     reminderSelect.addEventListener('change', hideDownloadFeedback);
+  }
+  if (announcementScope) {
+    announcementScope.addEventListener('change', () => {
+      renderAnnouncement();
+      if (copyAnnouncementStatus) copyAnnouncementStatus.textContent = '';
+    });
+  }
+  if (copyAnnouncementButton) {
+    copyAnnouncementButton.addEventListener('click', async () => {
+      const copied = await copyTextFromElement(announcementOutput?.value.trim() || '', announcementOutput);
+      if (copyAnnouncementStatus) {
+        copyAnnouncementStatus.textContent = copied
+          ? '已复制，可直接粘贴到 QQ 群。'
+          : '复制失败，请手动长按文本框复制。';
+      }
+    });
   }
 
   downloadButton.addEventListener('click', () => {

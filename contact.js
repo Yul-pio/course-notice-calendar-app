@@ -16,11 +16,12 @@
   }
 
   document.addEventListener('click', async (event) => {
-    const button = event.target.closest('[data-copy-qq]');
+    const button = event.target.closest('[data-copy-qq], [data-copy-text]');
     if (!button) return;
     const originalLabel = button.dataset.originalLabel || button.textContent.trim();
     button.dataset.originalLabel = originalLabel;
-    const value = button.dataset.copyQq;
+    const value = button.dataset.copyQq || button.dataset.copyText || '';
+    if (!value) return;
     try {
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
       else fallbackCopy(value);

@@ -457,6 +457,39 @@ textarea::placeholder { color: #a4adba; }
 .feedback-github:hover { color: var(--blue); }
 .feedback-link { flex: 0 0 auto; background: #fff; }
 
+.nav-link-strong { color: var(--blue); background: #eef2ff; box-shadow: inset 0 0 0 1px #d6e0ff; }
+.nav-link-strong:hover { background: #e5ecff; }
+
+/* Deadline overview and group announcement */
+.deadline-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
+.deadline-stat { --stat-accent: #8c9bb3; --stat-bg: #f7f9fc; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 56px; padding: 10px 12px; border: 1px solid #e3e8f1; border-left: 3px solid var(--stat-accent); border-radius: 11px; color: #69768a; background: var(--stat-bg); font-size: 11px; font-weight: 650; }
+.deadline-stat strong { color: var(--stat-accent); font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.deadline-stat.is-overdue { --stat-accent: #c25562; --stat-bg: #fff5f6; border-color: #f0d4d9; }
+.deadline-stat.is-week { --stat-accent: #4265e8; --stat-bg: #f3f6ff; border-color: #dbe3ff; }
+.deadline-stat.is-next { --stat-accent: #23835f; --stat-bg: #f2faf6; border-color: #d4ecdf; }
+.deadline-stat.is-later { --stat-accent: #7a879a; --stat-bg: #f8f9fc; }
+.announcement-panel { margin-top: 16px; padding: 15px; border: 1px solid #d9e3fb; border-radius: 14px; background: linear-gradient(135deg, #f5f8ff, #fbfdff); }
+.announcement-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.announcement-head > div { display: grid; gap: 3px; }
+.announcement-head strong { color: #293953; font-size: 13px; }
+.announcement-head span { color: #7b889a; font-size: 11px; }
+.announcement-scope select { min-width: 155px; height: 36px; padding: 0 28px 0 10px; border: 1px solid #cfdaf4; border-radius: 8px; color: #3d4d67; background: #fff; font-size: 12px; font-weight: 650; }
+.announcement-output { min-height: 185px; padding: 12px 13px; border: 1px solid #dce5f6; border-radius: 10px; color: #34425b; background: #fff; font-size: 12.5px; line-height: 1.75; font-family: inherit; resize: vertical; }
+.announcement-output:focus { border-color: #9aabf4; background: #fff; }
+.announcement-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+.announcement-hint { color: #7a8799; font-size: 11px; line-height: 1.55; }
+.announcement-status { min-height: 16px; margin: 6px 0 0; color: #27805f; font-size: 11px; text-align: right; }
+
+/* Class committee edition launch offer */
+.edition-promo { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: center; gap: 24px; margin-top: 42px; padding: 24px; border: 1px solid #d5e0ff; border-radius: 18px; background: linear-gradient(135deg, #edf2ff 0%, #f8faff 55%, #eef8f4 100%); box-shadow: 0 10px 30px #2635500a; }
+.edition-copy h2 { max-width: 640px; margin-top: 6px; font-size: clamp(21px, 3vw, 28px); letter-spacing: -.6px; line-height: 1.35; }
+.edition-copy p { max-width: 660px; margin: 9px 0 0; color: #667489; font-size: 12.5px; line-height: 1.75; }
+.edition-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+.edition-price { display: grid; justify-items: center; gap: 4px; padding: 18px 15px; border: 1px solid #d7e1fb; border-radius: 15px; background: rgba(255, 255, 255, .9); text-align: center; }
+.edition-price > span { color: #728097; font-size: 11px; font-weight: 650; }
+.edition-price strong { color: var(--blue); font-size: 38px; line-height: 1.1; letter-spacing: -1.5px; }
+.edition-price strong small { font-size: 13px; letter-spacing: 0; }
+.edition-price em { padding: 4px 9px; border-radius: 999px; color: #247d5d; background: #e7f6ef; font-size: 10px; font-style: normal; font-weight: 750; }
 .footnote { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 24px 10px 0; color: #8791a1; font-size: 11px; line-height: 1.7; text-align: center; }
 .lock-icon { color: #35ad7b; font-size: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -486,6 +519,16 @@ textarea::placeholder { color: #a4adba; }
   .result-footer button { width: 100%; }
   .trust-grid, .tool-grid { grid-template-columns: 1fr; }
   .trust-section, .more-tools { padding-top: 38px; }
+  .deadline-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .announcement-head { align-items: stretch; flex-direction: column; }
+  .announcement-scope select { width: 100%; }
+  .announcement-actions { align-items: stretch; flex-direction: column; }
+  .announcement-actions .primary-button { width: 100%; }
+  .announcement-status { text-align: left; }
+  .edition-promo { grid-template-columns: 1fr; padding: 19px; }
+  .edition-price { width: 100%; }
+  .edition-actions { align-items: stretch; flex-direction: column; }
+  .edition-actions .primary-button, .edition-actions .secondary-button { width: 100%; }
   .feedback-card { align-items: stretch; flex-direction: column; padding: 19px; }
   .feedback-actions { width: 100%; justify-items: stretch; }
   .qq-contact-box { justify-content: flex-start; }

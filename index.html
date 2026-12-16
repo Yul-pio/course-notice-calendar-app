@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="课历：把课程通知、作业截止时间和课表整理成带提醒的手机日历，支持课表截图导入和作业要求核对。">
+  <meta name="description" content="课历：班委或课代表粘贴一次班群通知，自动整理本周截止清单、QQ 群公告和手机日历提醒；同时支持课表截图转日历。非官方学生工具，文字只在本机处理。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="课历">
-  <meta property="og:title" content="课历｜课程提醒日历">
-  <meta property="og:description" content="课程通知、作业截止、课表截图，都能整理成手机日历提醒。">
+  <meta property="og:title" content="课历｜班委截止清单与班群公告">
+  <meta property="og:description" content="班委整理一次，全班不漏交：截止清单、QQ 群公告和手机日历提醒。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>课历｜课程提醒日历</title>
+  <title>课历｜班委截止清单与班群公告</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,63 +18,97 @@
     <header class="topbar">
       <a class="brand" href="index.html" aria-label="课历｜课程提醒日历"><span class="brand-mark">课</span><span class="brand-text"><strong>课历</strong><small>课程提醒日历</small></span></a>
       <nav class="nav-links" aria-label="工具与教程">
-        <a class="nav-link is-current" href="index.html" aria-current="page">通知变日历</a>
+        <a class="nav-link is-current" href="index.html" aria-current="page">截止清单</a>
+        <a class="nav-link nav-link-strong" href="banwei.html">班委版</a>
         <a class="nav-link" href="timetable.html">截图导课表</a>
-        <a class="nav-link" href="assignment.html">作业要求核对</a>
+        <a class="nav-link" href="assignment.html">作业核对</a>
         <a class="nav-link" href="guide.html">使用教程</a>
       </nav>
       <a class="privacy" href="#privacy"><span class="privacy-dot"></span>本机处理 · 不上传</a>
     </header>
 
     <section class="hero" aria-labelledby="page-title">
-      <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>给忙碌的大学生<span class="eyebrow-line" aria-hidden="true"></span></div>
-      <h1 id="page-title">把班群通知，变成<br><em>不会错过的日历提醒</em></h1>
-      <p class="hero-lead">粘贴课程通知，自动提取事项和截止时间；逐项核对修改后，一键导出到手机日历并设置提醒。</p>
+      <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>给班委 / 学委 / 课代表<span class="eyebrow-line" aria-hidden="true"></span></div>
+      <h1 id="page-title">班委整理一次，<br><em>全班不漏交</em></h1>
+      <p class="hero-lead">粘贴班群或教务通知，自动整理成“本周截止清单”；核对修改后，一键复制 QQ 群公告并导出带提醒的手机日历。</p>
       <div class="hero-actions">
-        <button class="primary-button hero-demo-button" id="hero-demo-button" type="button">一键试用完整示例 <span aria-hidden="true">→</span></button>
+        <button class="primary-button hero-demo-button" id="hero-demo-button" type="button">一键生成班委示例 <span aria-hidden="true">→</span></button>
         <a class="secondary-button hero-secondary-button" href="#notice-input">粘贴我的通知</a>
       </div>
       <div class="trust-pills" aria-label="使用说明">
+        <span class="trust-pill">不用登录教务</span>
+        <span class="trust-pill">通知不上传</span>
+        <span class="trust-pill">可复制群公告</span>
+        <span class="trust-pill">可导出日历</span>
         <span class="trust-pill">不用注册</span>
-        <span class="trust-pill">不用加好友</span>
-        <span class="trust-pill">文字不上传</span>
-        <span class="trust-pill">可逐项修改</span>
       </div>
-      <div><a class="hero-guide-link" href="guide.html"><strong>第一次用？</strong><span>查看完整教程：课表与手机日历导入</span><span class="hero-guide-arrow" aria-hidden="true">→</span></a></div>
+      <div><a class="hero-guide-link" href="banwei.html"><strong>班委版内测</strong><span>班级共享日历 + 群公告，首批班级免费试用</span><span class="hero-guide-arrow" aria-hidden="true">→</span></a></div>
     </section>
 
-    <section class="workspace" aria-label="课程通知转换器">
+    <section class="workspace" aria-label="班委截止清单生成器">
       <div class="panel input-panel">
         <div class="panel-heading">
           <div><span class="step">01</span><h2>粘贴班群或教务通知</h2></div>
-          <button class="text-button demo-text-button" id="sample-button" type="button">运行示例 <span aria-hidden="true">→</span></button>
+          <button class="text-button demo-text-button" id="sample-button" type="button">班委示例 <span aria-hidden="true">→</span></button>
         </div>
         <label class="sr-only" for="notice-input">课程通知文字</label>
-        <textarea id="notice-input" placeholder="例如：&#10;6月12日 23:59 前提交实验报告&#10;下周五下午2点：英语口语测验&#10;明天 9:00 交小组作业" spellcheck="false"></textarea>
+        <textarea id="notice-input" placeholder="可以一次粘贴多条通知，一行一件事：&#10;例如：6月12日 23:59 前提交实验报告&#10;下周五下午2点：英语口语测验&#10;明天 9:00 交小组作业" spellcheck="false"></textarea>
         <div class="input-footer">
-          <span class="local-note"><span class="local-note-dot" aria-hidden="true"></span>文字只在本机解析，不上传、不保存。一行写一件事，识别更准确。</span>
-          <button class="primary-button" id="parse-button" type="button">提取事项 <span aria-hidden="true">→</span></button>
+          <span class="local-note"><span class="local-note-dot" aria-hidden="true"></span>文字只在本机解析，不上传、不保存。班委整理后可直接复制到 QQ 群公告。</span>
+          <button class="primary-button" id="parse-button" type="button">整理截止清单 <span aria-hidden="true">→</span></button>
         </div>
       </div>
 
       <div class="panel result-panel" id="result-panel" hidden>
         <div class="panel-heading result-heading">
-          <div><span class="step">02</span><h2>核对并设置提醒</h2></div>
+          <div><span class="step">02</span><h2>核对并生成班级清单</h2></div>
           <span class="count" id="event-count">0 项</span>
         </div>
         <div class="verification-note">
-          <strong>机器只负责初稿，你来把关。</strong>
+          <strong>先核对，再发群。</strong>
           <span id="result-status">事项名称、日期和时间都可以直接修改；相对日期已换算成具体日期。</span>
         </div>
+
+        <div class="deadline-overview" aria-label="截止事项统计">
+          <div class="deadline-stat is-overdue"><span>已过 / 待核对</span><strong id="stat-overdue">0</strong></div>
+          <div class="deadline-stat is-week"><span>本周内</span><strong id="stat-week">0</strong></div>
+          <div class="deadline-stat is-next"><span>下周</span><strong id="stat-next">0</strong></div>
+          <div class="deadline-stat is-later"><span>更晚 / 待定</span><strong id="stat-later">0</strong></div>
+        </div>
+
         <div class="events" id="events"></div>
         <div class="unmatched" id="unmatched" hidden>
           <strong>这些内容没识别出日期，请手动检查</strong>
           <ul id="unmatched-list"></ul>
         </div>
 
+        <section class="announcement-panel" aria-labelledby="announcement-title">
+          <div class="announcement-head">
+            <div>
+              <strong id="announcement-title">QQ 群公告</strong>
+              <span>自动按时间排序，生成后的文字也可以直接修改</span>
+            </div>
+            <label class="announcement-scope">
+              <span class="sr-only">选择公告范围</span>
+              <select id="announcement-scope">
+                <option value="unfinished">全部未截止</option>
+                <option value="week">只看本周截止</option>
+                <option value="next">只看下周截止</option>
+                <option value="today">只看今天</option>
+              </select>
+            </label>
+          </div>
+          <textarea class="announcement-output" id="announcement-output" rows="8" spellcheck="false" aria-label="生成的 QQ 群公告"></textarea>
+          <div class="announcement-actions">
+            <span class="announcement-hint">复制后直接粘贴到 QQ 群，不必再截图或排版。</span>
+            <button class="primary-button" id="copy-announcement" type="button">复制群公告</button>
+          </div>
+          <p class="announcement-status" id="copy-announcement-status" role="status" aria-live="polite"></p>
+        </section>
+
         <div class="reminder-bar">
           <div class="reminder-copy">
-            <strong>手机日历提醒</strong>
+            <strong>班级日历提醒</strong>
             <span>提醒会直接写进日历文件，导入后不用一直打开本页。全天事项仅写入“提前 1 天”提醒。</span>
           </div>
           <label class="reminder-control">
@@ -91,7 +125,7 @@
 
         <div class="result-footer">
           <button class="secondary-button" id="add-button" type="button">＋ 手动添加</button>
-          <button class="primary-button download-button" id="download-button" type="button">下载带提醒的日历 <span aria-hidden="true">↓</span></button>
+          <button class="primary-button download-button" id="download-button" type="button">下载班级日历 <span aria-hidden="true">↓</span></button>
         </div>
 
         <div class="download-success" id="download-success" role="status" aria-live="polite" hidden>
@@ -116,9 +150,26 @@
       </div>
     </section>
 
+    <section class="edition-promo" aria-labelledby="banwei-promo-title">
+      <div class="edition-copy">
+        <div class="section-kicker">班委版 · 内测预约中</div>
+        <h2 id="banwei-promo-title">想给全班做一份“不会漏交”的截止日历？</h2>
+        <p>班委复制一次通知，自动生成截止清单、QQ 群公告和班级日历。首批班级免费试用，正式版计划 ¥9.9 / 学期 / 班，不自动续费。</p>
+        <div class="edition-actions">
+          <a class="primary-button" href="banwei.html">了解班委版 <span aria-hidden="true">→</span></a>
+          <a class="secondary-button" href="guide.html">先看怎么用</a>
+        </div>
+      </div>
+      <div class="edition-price" aria-label="班委版计划价格">
+        <span>正式版计划价格</span>
+        <strong><small>¥</small>9.9<small>/学期/班</small></strong>
+        <em>首批班级免费试用</em>
+      </div>
+    </section>
+
     <section class="trust-section" id="privacy" aria-labelledby="trust-title">
-      <div class="section-kicker">为什么可以放心用</div>
-      <h2 class="section-title" id="trust-title">你的课程通知，不需要经过任何服务器</h2>
+      <div class="section-kicker">为什么班委可以放心用</div>
+      <h2 class="section-title" id="trust-title">你的班群通知，不需要经过任何服务器</h2>
       <div class="trust-grid">
         <article class="trust-card">
           <span class="trust-icon trust-icon-green" aria-hidden="true">本</span>
@@ -127,30 +178,30 @@
         </article>
         <article class="trust-card">
           <span class="trust-icon trust-icon-blue" aria-hidden="true">改</span>
-          <h3>结果可核对、可修改</h3>
+          <h3>发群前可逐项核对</h3>
           <p>“下周五”“明天”会换算成具体日期并明确标出；机器可能认错的地方，你可以直接改。</p>
         </article>
         <article class="trust-card">
-          <span class="trust-icon trust-icon-amber" aria-hidden="true">醒</span>
-          <h3>提醒写进系统日历</h3>
-          <p>导出的是通用 .ics 文件，可导入 iPhone、安卓或电脑日历，关闭网页后仍由系统提醒。</p>
+          <span class="trust-icon trust-icon-amber" aria-hidden="true">享</span>
+          <h3>清单和提醒一起出</h3>
+          <p>同一份结果可以复制成 QQ 群公告，也可以导出带提醒的系统日历，不用重复排版。</p>
         </article>
       </div>
-      <p class="open-source-note">本项目代码公开，可在 <a href="https://github.com/yul-pio/course-notice-calendar-app" target="_blank" rel="noreferrer">GitHub 查看源码与更新记录</a>。</p>
+      <p class="open-source-note">学生自制的非官方工具，与学校教务处、学院无关。代码公开，可在 <a href="https://github.com/yul-pio/course-notice-calendar-app" target="_blank" rel="noreferrer">GitHub 查看源码与更新记录</a>。</p>
     </section>
 
     <section class="more-tools" aria-labelledby="tools-title">
-      <div class="section-kicker">课历的另外两个小工具</div>
+      <div class="section-kicker">两个免费辅助工具</div>
       <h2 class="section-title" id="tools-title">开学和交作业时，也能少漏一项</h2>
       <div class="tool-grid">
         <a class="tool-card" href="timetable.html">
-          <span class="tool-badge">课表截图</span>
-          <h3>把课表截图变成日历</h3>
-          <p>本地识别课程、周次、节次和教室，核对后导出到手机日历。</p>
+          <span class="tool-badge">本校课表</span>
+          <h3>把课表截图变成手机日历</h3>
+          <p>自动整理整张课表、读取左侧时间、标出冲突，核对后导出到手机日历。</p>
           <span class="tool-link">去导入课表 <span aria-hidden="true">→</span></span>
         </a>
         <a class="tool-card" href="assignment.html">
-          <span class="tool-badge tool-badge-mint">作业交付</span>
+          <span class="tool-badge tool-badge-mint">免费附加</span>
           <h3>交作业前，把要求逐项对一遍</h3>
           <p>读取 PDF / Word，检查格式、字数、附件和原词要求，生成可勾选清单。</p>
           <span class="tool-link">去核对作业 <span aria-hidden="true">→</span></span>
@@ -160,9 +211,9 @@
 
     <section class="feedback-card" aria-labelledby="feedback-title">
       <div>
-        <div class="section-kicker">反馈与建议</div>
-        <h2 id="feedback-title">不会用、识别不准，或者想提建议？</h2>
-        <p>直接加作者 QQ，备注“课历反馈”。如果是识别问题，可以把去掉姓名、学号后的通知原文发给我，我会继续按大家学校的格式适配。</p>
+        <div class="section-kicker">反馈与班委版预约</div>
+        <h2 id="feedback-title">不会用、识别不准，或者想预约班委版？</h2>
+        <p>直接加作者 QQ，备注“课历反馈”或“班委版预约｜学校+班级”。也可以把去掉姓名、学号后的通知样例发给我，我会继续适配。</p>
       </div>
       <div class="feedback-actions">
         <div class="qq-contact-box">
@@ -176,7 +227,7 @@
 
     <footer class="footnote">
       <span class="lock-icon" aria-hidden="true">◈</span>
-      <span>隐私优先：解析和日历文件生成都在当前浏览器完成。当前支持常见中文日期、星期和时间格式，导出前请核对结果。</span>
+      <span>隐私优先：解析和日历文件生成都在当前浏览器完成。非官方学生工具，最终截止时间请以老师和学校通知为准。</span>
     </footer>
   </main>
   <script src="contact.js" defer></script>
