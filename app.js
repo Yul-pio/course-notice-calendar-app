@@ -346,7 +346,7 @@
       const copied = await copyTextFromElement(announcementOutput?.value.trim() || '', announcementOutput);
       if (copyAnnouncementStatus) {
         copyAnnouncementStatus.textContent = copied
-          ? '已复制，可直接粘贴到 QQ 群。'
+          ? '已复制，可直接粘贴到班级群、学习小组或备忘录。'
           : '复制失败，请手动长按文本框复制。';
       }
     });
