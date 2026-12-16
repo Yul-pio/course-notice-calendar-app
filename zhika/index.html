@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="知卡：把 PDF、Word、TXT 和课堂笔记变成可校对、可复习、可导出 Anki 的闪卡。资料只在浏览器本地处理，不用注册。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="知卡">
+  <meta property="og:title" content="知卡｜笔记一键变复习闪卡">
+  <meta property="og:description" content="上传 PDF、Word 或粘贴笔记，生成问答卡和填空卡；逐条校对后直接复习，也能导出 Anki。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>知卡｜笔记一键变复习闪卡</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="zhika.css">
+</head>
+<body class="zhika-page">
+  <main class="shell zhika-shell" id="top">
+    <header class="topbar zhika-topbar">
+      <a class="brand" href="index.html" aria-label="知卡｜笔记转复习闪卡">
+        <span class="brand-mark zhika-brand-mark">知</span>
+        <span class="brand-text"><strong>知卡</strong><small>PDF / 笔记转复习闪卡</small></span>
+      </a>
+      <nav class="nav-links" aria-label="工具与教程">
+        <a class="nav-link" href="../index.html">截止清单</a>
+        <a class="nav-link" href="../timetable.html">截图导课表</a>
+        <a class="nav-link" href="../assignment.html">作业要求核对</a>
+        <a class="nav-link is-current" href="index.html" aria-current="page">知卡闪卡</a>
+        <a class="nav-link" href="../guide.html">使用教程</a>
+      </nav>
+      <a class="privacy" href="#privacy"><span class="privacy-dot"></span>本机生成 · 不上传</a>
+    </header>
+
+    <section class="zhika-hero" aria-labelledby="page-title">
+      <div class="zhika-hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>给不想手打 Anki 的大学生</div>
+        <h1 id="page-title">把一页课件，变成<br><em>能直接复习的闪卡</em></h1>
+        <p class="hero-lead">上传 PDF、Word 或粘贴笔记，先在本机生成问答卡和填空卡；逐条校对后直接翻面自测，也能一键导出 Anki。不用注册，资料不上传。</p>
+        <div class="hero-actions">
+          <button class="primary-button hero-demo-button" id="hero-sample-button" type="button">一键试用示例卡片 <span aria-hidden="true">→</span></button>
+          <a class="secondary-button hero-secondary-button" href="#input-card">生成我的卡片</a>
+        </div>
+        <div class="trust-pills" aria-label="产品特点">
+          <span class="trust-pill">免注册</span>
+          <span class="trust-pill">PDF / Word / 文本</span>
+          <span class="trust-pill">先本地出卡</span>
+          <span class="trust-pill">可逐条修改</span>
+          <span class="trust-pill">可导出 Anki</span>
+        </div>
+      </div>
+
+      <div class="deck-visual" aria-hidden="true">
+        <div class="deck-glow"></div>
+        <div class="preview-card preview-card-back"></div>
+        <div class="preview-card preview-card-front">
+          <div class="preview-meta"><span class="preview-type">问答卡</span><span>01 / 12</span></div>
+          <div class="preview-question">“间隔练习”有什么作用？</div>
+          <div class="preview-divider"></div>
+          <div class="preview-answer-label">翻面答案</div>
+          <div class="preview-answer">有助于提高长期记忆保持率</div>
+          <div class="preview-foot"><span>来自笔记原文</span><span>点击翻面 →</span></div>
+        </div>
+        <span class="deck-float deck-float-one">问答 + 填空</span>
+        <span class="deck-float deck-float-two">Anki CSV</span>
+      </div>
+    </section>
+
+    <section class="zhika-steps" aria-label="知卡使用流程">
+      <article class="zhika-step-card">
+        <span class="step-number">01</span>
+        <div><strong>放入资料</strong><p>粘贴课堂笔记，或上传 PDF、Word、TXT、Markdown。</p></div>
+      </article>
+      <article class="zhika-step-card">
+        <span class="step-number">02</span>
+        <div><strong>先出卡片</strong><p>本地规则拆出定义、分类、作用和关键词填空。</p></div>
+      </article>
+      <article class="zhika-step-card">
+        <span class="step-number">03</span>
+        <div><strong>校对再背</strong><p>改错、翻面自测、标记掌握，再导出 Anki 或复制文本。</p></div>
+      </article>
+    </section>
+
+    <section class="workspace zhika-workspace" id="input-card" aria-label="知卡制作区">
+      <div class="panel input-panel zhika-input-panel">
+        <div class="panel-heading">
+          <div><span class="step">01</span><h2>放入你的课件或笔记</h2></div>
+          <div class="heading-actions">
+            <button class="text-button" id="sample-button" type="button">填入示例</button>
+            <button class="text-button" id="clear-source-button" type="button">清空</button>
+          </div>
+        </div>
+
+        <div class="drop-zone" id="drop-zone" tabindex="0" role="button" aria-label="选择或拖入 PDF、Word、TXT、Markdown 文件">
+          <input id="source-file" type="file" multiple accept=".pdf,.docx,.txt,.md,.markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" hidden>
+          <span class="drop-icon" aria-hidden="true">＋</span>
+          <span class="drop-copy"><strong>拖入资料，或点击选择文件</strong><small>支持 PDF / DOCX / TXT / Markdown，单个不超过 15 MB，一次最多 3 个</small></span>
+          <span class="drop-action">选择文件</span>
+        </div>
+        <p class="file-status" id="file-status" role="status" hidden></p>
+
+        <div class="source-divider"><span>或者直接粘贴 / 修改文字</span></div>
+        <label class="sr-only" for="source-text">课件或笔记文字</label>
+        <textarea id="source-text" spellcheck="false" placeholder="把课堂笔记、课件文字或复习提纲粘贴到这里。&#10;&#10;例如：&#10;间隔练习是指把同一内容的练习分散到不同时间段。&#10;间隔练习有助于提高长期记忆保持率。&#10;提取练习是指不看书主动回忆所学内容。"></textarea>
+        <div class="source-meta">
+          <span id="char-count">0 字</span>
+          <span class="local-note"><span class="local-note-dot" aria-hidden="true"></span>当前页面本地处理，关闭即清除。扫描版 PDF 需要先转成可复制文字。</span>
+        </div>
+        <div class="input-footer zhika-input-footer">
+          <label class="card-count-field" for="max-cards">目标卡片数
+            <select id="max-cards">
+              <option value="12">12 张</option>
+              <option value="24" selected>24 张</option>
+              <option value="36">36 张</option>
+              <option value="48">48 张</option>
+            </select>
+          </label>
+          <button class="primary-button" id="generate-button" type="button">生成复习卡片 <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="error-box" id="source-error" role="alert" hidden></div>
+      </div>
+
+      <section class="panel result-panel zhika-result-panel" id="result-panel" aria-labelledby="result-title" hidden>
+        <div class="panel-heading result-heading">
+          <div><span class="step">02</span><h2 id="result-title">核对、复习并导出</h2></div>
+          <span class="count" id="card-count-label">0 张</span>
+        </div>
+        <div class="verification-note">
+          <strong>先校对，再记忆。</strong>
+          <span id="result-status">问题和答案都可以直接改；数字、否定词和专业名词请重点核对。</span>
+        </div>
+
+        <div class="zhika-stats" aria-label="卡片统计">
+          <div class="zhika-stat is-total"><span>全部卡片</span><strong id="stat-total">0</strong></div>
+          <div class="zhika-stat is-qa"><span>问答卡</span><strong id="stat-qa">0</strong></div>
+          <div class="zhika-stat is-cloze"><span>填空卡</span><strong id="stat-cloze">0</strong></div>
+          <div class="zhika-stat is-known"><span>已掌握</span><strong id="stat-known">0</strong></div>
+        </div>
+
+        <div class="result-toolbar">
+          <div class="filter-tabs" role="tablist" aria-label="筛选卡片">
+            <button class="filter-tab is-active" type="button" role="tab" aria-selected="true" data-filter="all">全部 <span id="filter-count-all">0</span></button>
+            <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="qa">问答 <span id="filter-count-qa">0</span></button>
+            <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="cloze">填空 <span id="filter-count-cloze">0</span></button>
+            <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="known">已掌握 <span id="filter-count-known">0</span></button>
+          </div>
+          <div class="result-toolbar-actions">
+            <label class="study-scope"><input id="only-unmastered" type="checkbox"> 只复习未掌握</label>
+            <button class="secondary-button" id="add-card" type="button">＋ 手动加一张</button>
+            <button class="primary-button" id="start-study" type="button">开始复习 <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+
+        <div class="card-grid" id="card-grid"></div>
+        <div class="empty-cards" id="empty-cards" hidden>
+          <strong>这个筛选下还没有卡片</strong>
+          <p>可以切换筛选，或手动添加一张。</p>
+          <button class="secondary-button" id="empty-add-card" type="button">＋ 手动添加</button>
+        </div>
+
+        <div class="export-panel">
+          <div class="export-copy"><strong>卡片校对好了？</strong><span id="export-note">直接下载 Anki 可导入的 CSV，或者复制一份纯文字问答清单。</span></div>
+          <div class="export-actions">
+            <button class="secondary-button" id="copy-text" type="button">复制问答文本</button>
+            <button class="primary-button" id="download-csv" type="button">导出 Anki CSV <span aria-hidden="true">↓</span></button>
+          </div>
+        </div>
+        <details class="import-help">
+          <summary>导出后怎么导入 Anki？</summary>
+          <ol>
+            <li>点“导出 Anki CSV”，下载文件。文件包含 Front、Back、Tags 三列，Excel 也能打开。</li>
+            <li>打开 Anki（电脑版或网页版），选择“文件 → 导入”，并选中刚下载的 CSV。</li>
+            <li>字段分隔符选“逗号”，确认 Front 对应正面、Back 对应背面、Tags 对应标签。</li>
+            <li>按提示导入后，卡片会进入 Anki；填空卡会作为“正面有空格、背面是关键词”的普通卡导入。</li>
+          </ol>
+        </details>
+      </section>
+
+      <details class="panel ai-panel" id="ai-panel">
+        <summary>
+          <span class="ai-summary-mark">AI</span>
+          <span class="ai-summary-copy"><strong>可选：让 AI 把题目出得更像老师</strong><small>本地规则负责先拆知识点；需要更自然的问法时，再用下面任意一种增强方式。</small></span>
+          <span class="ai-summary-arrow" aria-hidden="true">＋</span>
+        </summary>
+        <div class="ai-body">
+          <p class="ai-lead">AI 只使用你这里提供的资料，提示词已经要求“不编造、每题一个知识点、附原文依据”。两种方式任选一种即可。</p>
+          <div class="ai-grid">
+            <section class="ai-method" aria-labelledby="ai-manual-title">
+              <span class="method-number">A</span>
+              <h3 id="ai-manual-title">不用 API Key：复制给任意 AI</h3>
+              <p>复制提示词，发给豆包、DeepSeek、ChatGPT 等任意 AI，再把返回的 JSON 粘贴回来。适合不想配置 API 的同学。</p>
+              <button class="secondary-button" id="copy-ai-prompt" type="button">复制 AI 提示词</button>
+              <label class="ai-paste-label" for="ai-json-input">粘贴 AI 返回的 JSON</label>
+              <textarea id="ai-json-input" rows="4" spellcheck="false" placeholder='[{"type":"qa","question":"……？","answer":"……","source":"原文依据"}]'></textarea>
+              <button class="primary-button" id="import-ai-json" type="button">解析并替换为 AI 卡片</button>
+              <p class="ai-status" id="manual-ai-status" role="status"></p>
+            </section>
+
+            <section class="ai-method" aria-labelledby="ai-api-title">
+              <span class="method-number method-number-green">B</span>
+              <h3 id="ai-api-title">已有 API Key：让浏览器直接生成</h3>
+              <p>支持 OpenAI 兼容接口。Key 只留在当前页面内存，不写入仓库或本地存储；请求由你的浏览器直接发往下方填写的服务地址。</p>
+              <div class="ai-fields">
+                <label for="api-base">API Base URL<input id="api-base" type="url" value="https://api.openai.com/v1" autocomplete="off" spellcheck="false"></label>
+                <label for="api-model">模型名称<input id="api-model" type="text" value="gpt-4o-mini" autocomplete="off" spellcheck="false"></label>
+                <label class="full-field" for="api-key">API Key<input id="api-key" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false"></label>
+              </div>
+              <button class="secondary-button" id="api-generate" type="button">用我的 API 生成卡片</button>
+              <p class="ai-status" id="api-ai-status" role="status"></p>
+              <p class="ai-footnote">如果服务商不允许浏览器跨域访问，页面会提示失败；此时请改用左侧“复制提示词”方式。</p>
+            </section>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="trust-section zhika-trust-section" id="privacy" aria-labelledby="trust-title">
+      <div class="section-kicker">为什么可以放心用</div>
+      <h2 class="section-title" id="trust-title">资料只在本机处理，API Key 不会写进网页</h2>
+      <div class="trust-grid zhika-trust-grid">
+        <article class="trust-card">
+          <span class="trust-icon trust-icon-green" aria-hidden="true">本</span>
+          <h3>文件在本机读取</h3>
+          <p>PDF、Word、TXT 和笔记都在当前浏览器里解析，不会上传到作者服务器，也不需要注册账号。</p>
+        </article>
+        <article class="trust-card">
+          <span class="trust-icon" aria-hidden="true">改</span>
+          <h3>生成结果必须可校对</h3>
+          <p>本地规则和 AI 都可能出错。每张卡都能直接改问题、答案和类型，数字、否定词、专业名词请重点核对。</p>
+        </article>
+        <article class="trust-card">
+          <span class="trust-icon trust-icon-amber" aria-hidden="true">导</span>
+          <h3>复习和导出由你决定</h3>
+          <p>可以直接在网页翻面自测，也可以导出 Anki CSV 或复制问答文本；卡片处理完关闭页面即清除。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="zhika-guide" aria-labelledby="guide-title">
+      <div class="section-kicker">第一次用？完整流程</div>
+      <h2 class="section-title" id="guide-title">从一页笔记到能背的卡片，按这 4 步走</h2>
+      <div class="guide-details-grid">
+        <details class="guide-detail" open>
+          <summary><span>1</span>准备资料：怎么选才会出好卡？</summary>
+          <p>优先使用有完整陈述句的课件、复习提纲和笔记。扫描版 PDF 没有可复制文字时，先用手机 OCR 或教务系统导出文字。如果资料里有页眉、页脚、目录，尽量删掉再生成，卡片会更干净。</p>
+        </details>
+        <details class="guide-detail">
+          <summary><span>2</span>生成后怎么校对？</summary>
+          <p>本地规则速度最快，适合先拆出定义、分类、作用和关键词；如果问法太机械，可以用下方 AI 增强。重点检查数字、时间、否定词、专有名词和“以下哪项不属于”这类细节。确认无误后，再开始复习。</p>
+        </details>
+        <details class="guide-detail">
+          <summary><span>3</span>网页里怎么背？</summary>
+          <p>点“开始复习”进入翻面模式：先看正面，点“显示答案”或按空格；会了按 2 / 点“记住了”，没记住按 1 / 点“还没记住”。可以勾选“只复习未掌握”，把不会的卡片再刷一轮。</p>
+        </details>
+        <details class="guide-detail">
+          <summary><span>4</span>怎么导出到 Anki？</summary>
+          <p>点“导出 Anki CSV”，在 Anki 里选择“文件 → 导入”，字段分隔符选逗号，Front 对应正面、Back 对应背面、Tags 对应标签。如果只是想在手机备忘录里看，点“复制问答文本”更省事。</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="feedback-card zhika-feedback" aria-labelledby="feedback-title">
+      <div>
+        <div class="section-kicker">反馈与建议</div>
+        <h2 id="feedback-title">卡片出得不对、PDF 没读出字，或者想提建议？</h2>
+        <p>直接加作者 QQ，备注“知卡反馈”。如果是识别或出题问题，可以发一段去掉姓名、学号的资料原文给我，我会继续调整规则和页面。</p>
+      </div>
+      <div class="feedback-actions">
+        <div class="qq-contact-box">
+          <span class="qq-mark" aria-hidden="true">Q</span>
+          <div class="qq-number-wrap"><span>作者 QQ</span><strong>737275221</strong></div>
+          <button class="primary-button copy-qq-button" type="button" data-copy-qq="737275221">复制 QQ 号</button>
+        </div>
+        <a class="feedback-github" href="https://github.com/yul-pio/course-notice-calendar-app/issues/new" target="_blank" rel="noreferrer">也可以在 GitHub 提交问题 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <span class="lock-icon" aria-hidden="true">◈</span>
+      <span>知卡是免费的学生工具：本地规则和 AI 生成都可能有误，请以老师课件和教材为准。AI 增强只在你主动操作时，把提示词直接发送到你选择的 AI 服务。</span>
+    </footer>
+  </main>
+
+  <div class="study-overlay" id="study-overlay" hidden>
+    <div class="study-dialog" role="dialog" aria-modal="true" aria-labelledby="study-title">
+      <div class="study-head">
+        <div><span class="study-kicker">复习模式</span><strong id="study-progress">1 / 1</strong></div>
+        <button class="study-close" id="study-close" type="button">退出</button>
+      </div>
+      <div class="study-progress-track" aria-hidden="true"><span id="study-progress-fill"></span></div>
+      <h2 class="sr-only" id="study-title">闪卡复习</h2>
+      <div class="study-stage" id="study-stage">
+        <div class="study-meta"><span class="study-type" id="study-type">问答卡</span><span id="study-source"></span></div>
+        <div class="study-question" id="study-question"></div>
+        <button class="primary-button study-reveal" id="study-reveal" type="button">显示答案 <kbd>空格</kbd></button>
+        <div class="study-answer-wrap" id="study-answer-wrap" hidden>
+          <div class="study-answer-label">答案</div>
+          <div class="study-answer" id="study-answer"></div>
+          <p class="study-source" id="study-source-full"></p>
+          <div class="study-rating">
+            <button class="secondary-button" id="study-again" type="button">还没记住 <kbd>1</kbd></button>
+            <button class="primary-button" id="study-known" type="button">记住了 <kbd>2</kbd></button>
+          </div>
+        </div>
+      </div>
+      <div class="study-complete" id="study-complete" hidden>
+        <span class="complete-mark" aria-hidden="true">✓</span>
+        <h3>本轮复习完成</h3>
+        <p id="study-summary">你记住了 0 张卡片。</p>
+        <div class="study-complete-actions">
+          <button class="secondary-button" id="study-again-unmastered" type="button">再复习未掌握</button>
+          <button class="primary-button" id="study-finish" type="button">结束复习</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="../contact.js" defer></script>
+  <script src="card-generator.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

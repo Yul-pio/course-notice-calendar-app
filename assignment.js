@@ -46,23 +46,29 @@ function extensionOf(name) {
 }
 
 async function extractPdf(file) {
-  const document = await pdfjsLib.getDocument({
+  const loadingTask = pdfjsLib.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     cMapUrl: new URL('./vendor/pdfjs/cmaps/', import.meta.url).href,
     cMapPacked: true,
     standardFontDataUrl: new URL('./vendor/pdfjs/standard_fonts/', import.meta.url).href
-  }).promise;
-  if (document.numPages > MAX_PDF_PAGES) {
-    await document.destroy();
-    throw new Error(`PDF 超过 ${MAX_PDF_PAGES} 页，请拆分后重试。`);
+  });
+  try {
+    const pdfDocument = await loadingTask.promise;
+    const pageCount = pdfDocument.numPages;
+    if (pageCount > MAX_PDF_PAGES) {
+      throw new Error(`PDF 超过 ${MAX_PDF_PAGES} 页，请拆分后重试。`);
+    }
+    const pages = [];
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+      const page = await pdfDocument.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item) => item.str).filter(Boolean).join(' '));
+      page.cleanup();
+    }
+    return { text: pages.join('\n'), pageCount };
+  } finally {
+    await loadingTask.destroy().catch(() => {});
   }
-  const pages = [];
-  for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
-    const page = await document.getPage(pageNumber);
-    const content = await page.getTextContent();
-    pages.push(content.items.map((item) => item.str).filter(Boolean).join(' '));
-  }
-  return { text: pages.join('\n'), pageCount: document.numPages };
 }
 
 async function inflateRaw(bytes) {

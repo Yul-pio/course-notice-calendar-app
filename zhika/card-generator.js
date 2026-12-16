@@ -1,0 +1,467 @@
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ZhikaCards = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const STOP_SUBJECTS = /^(?:这|那|它|他|她|其|此|该|以下|以上|上述|其中|因此|所以|但是|而且|并且|如果|当|所谓|什么|哪|谁|是否|如何|为什么|怎么|我们|你们|他们|本人|本文)$/;
+  const STOP_TERMS = new Set([
+    '学习', '学生', '可以', '需要', '进行', '使用', '能够', '包括', '包含', '例如', '比如', '主要', '同时',
+    '内容', '方法', '问题', '过程', '结果', '情况', '部分', '不同', '相同', '相关', '重要', '一般', '通常',
+    '通过', '以及', '或者', '并且', '但是', '因为', '所以', '如果', '那么', '这个', '那个', '这些', '那些',
+    '我们', '你们', '他们', '一个', '一种', '一些', '一种', '不是', '就是', '具有', '具有', '利用', '依赖',
+    '研究', '表明', '指出', '认为', '说明', '理论', '定义', '概念', '特点', '作用', '目的', '原因', '方式'
+  ]);
+
+  function normalizeText(value) {
+    return String(value == null ? '' : value)
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u00a0\u3000]/g, ' ')
+      .replace(/[\u200b-\u200d\ufeff]/g, '')
+      .replace(/([\u3400-\u9fff])[ \t]+(?=[\u3400-\u9fff])/g, '$1')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function stripListPrefix(line) {
+    return line
+      .replace(/^\s*(?:第?[一二三四五六七八九十百0-9]+[章节部分篇]\s*[：:、.\s-]+)/, '')
+      .replace(/^\s*(?:\(?\d+[\.\)）、]|（\d+）|[一二三四五六七八九十]+[、.）)]|[-*•●▪·])\s*/, '')
+      .trim();
+  }
+
+  function cleanSentence(value) {
+    return stripListPrefix(String(value || '').replace(/\s+/g, ' ').trim())
+      .replace(/^[,，、：:;；\s]+/, '')
+      .replace(/[\s,，、：:]+$/g, '')
+      .trim();
+  }
+
+  function isUsefulSentence(sentence) {
+    const compact = sentence.replace(/\s/g, '');
+    if (compact.length < 8 || compact.length > 260) return false;
+    if (/^(?:第[一二三四五六七八九十百0-9]+[章节部分篇]|chapter\s+\d+)/i.test(sentence)) return false;
+    if (/^\d+\s*\/\s*\d+$/.test(compact)) return false;
+    if (/^(?:目录|contents|参考文献|references|思考题|练习题|小结|总结|本章|本节)[：:\s]*$/i.test(sentence)) return false;
+    if (!/[\u3400-\u9fff]|[A-Za-z]{3,}/.test(compact)) return false;
+    return true;
+  }
+
+  function splitSentences(text) {
+    const normalized = normalizeText(text);
+    if (!normalized) return [];
+    const sentences = [];
+    for (const rawLine of normalized.split(/\n+/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const pieces = line.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [line];
+      for (const piece of pieces) {
+        const sentence = cleanSentence(piece);
+        if (isUsefulSentence(sentence)) sentences.push(sentence);
+      }
+    }
+    return sentences;
+  }
+
+  function stripTerminalPunctuation(value) {
+    return String(value || '').replace(/[。！？!?；;，,\s]+$/g, '').trim();
+  }
+
+  function trimSource(sentence, maxLength) {
+    const limit = maxLength || 110;
+    const clean = normalizeText(sentence).replace(/\s+/g, ' ');
+    return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+  }
+
+  function stableHash(value) {
+    let hash = 2166136261;
+    const input = String(value || '');
+    for (let index = 0; index < input.length; index += 1) {
+      hash ^= input.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(36);
+  }
+
+  function uniqueId(prefix, question, answer, index) {
+    return `${prefix}-${index + 1}-${stableHash(`${question}|${answer}`)}`;
+  }
+
+  function isBadSubject(subject) {
+    const clean = stripTerminalPunctuation(subject).replace(/^[“”"'《》【】\[\]（）()]+|[“”"'《》【】\[\]（）()]+$/g, '').trim();
+    if (clean.length < 2 || clean.length > 30) return true;
+    if (STOP_SUBJECTS.test(clean)) return true;
+    if (/[，,。！？!?；;]/.test(clean)) return true;
+    if (/^(?:所谓|什么|哪|谁|是否|如何|为什么|怎么)/.test(clean)) return true;
+    if (/(?:指出|表明|说明|认为|显示|发现)/.test(clean)) return true;
+    return false;
+  }
+
+  function buildCard(type, question, answer, sentence, index, prefix) {
+    const cleanQuestion = cleanSentence(question).replace(/[。；;]+$/g, '');
+    const cleanAnswer = stripTerminalPunctuation(answer);
+    return {
+      id: uniqueId(prefix || 'local', cleanQuestion, cleanAnswer, index || 0),
+      type,
+      question: cleanQuestion,
+      answer: cleanAnswer,
+      source: trimSource(sentence),
+      known: false
+    };
+  }
+
+  function cardFromSentence(sentence, index, prefix) {
+    const body = stripTerminalPunctuation(sentence);
+    if (!body) return null;
+
+    const splitMatch = body.match(/^(.{2,24}?)(?:将|把)(.{2,24}?)(?:分为|划分为|可分为)(.{3,160})$/);
+    if (splitMatch && !isBadSubject(splitMatch[1]) && !isBadSubject(splitMatch[2])) {
+      const subject = stripTerminalPunctuation(splitMatch[1]);
+      const target = stripTerminalPunctuation(splitMatch[2]);
+      const details = stripTerminalPunctuation(splitMatch[3]).replace(/^[：:]\s*/, '');
+      if (details.length >= 2) {
+        return buildCard('qa', `“${subject}”把“${target}”分为哪些部分？`, details, sentence, index, prefix);
+      }
+    }
+
+    const bySubject = body.match(/^(.{2,30}?)(由)(.{2,80}?)(?:组成|构成)$/);
+    if (bySubject && !isBadSubject(bySubject[1])) {
+      const subject = stripTerminalPunctuation(bySubject[1]);
+      const parts = stripTerminalPunctuation(bySubject[3]);
+      if (parts.length >= 2) {
+        return buildCard('qa', `“${subject}”由什么组成？`, parts, sentence, index, prefix);
+      }
+    }
+
+    const decideMatch = body.match(/^(.{2,28}?)(?:由)(.{2,90}?)(?:决定|影响|控制|调节)$/);
+    if (decideMatch && !isBadSubject(decideMatch[1])) {
+      const subject = stripTerminalPunctuation(decideMatch[1]);
+      const factors = stripTerminalPunctuation(decideMatch[2]);
+      if (factors.length >= 2) {
+        return buildCard('qa', `“${subject}”由什么决定？`, factors, sentence, index, prefix);
+      }
+    }
+
+    const enumMatch = body.match(/^(.{2,30}?)(主要包括|包括|包含|可分为|分为|可划分为|划分为|主要有)(.{4,160})$/);
+    if (enumMatch && !isBadSubject(enumMatch[1])) {
+      const subject = stripTerminalPunctuation(enumMatch[1]);
+      const verb = enumMatch[2];
+      const details = stripTerminalPunctuation(enumMatch[3]).replace(/^[：:]\s*/, '');
+      if (details.length >= 2) {
+        const question = /分为|划分为/.test(verb)
+          ? `“${subject}”分为哪些部分？`
+          : /主要有/.test(verb)
+            ? `“${subject}”主要有哪些？`
+            : `“${subject}”包括哪些内容？`;
+        return buildCard('qa', question, details, sentence, index, prefix);
+      }
+    }
+
+    const definitionMatch = body.match(/^(.{2,30}?)(是指|指的是|被定义为|定义为|意思是|就是)(.{4,160})$/);
+    if (definitionMatch && !isBadSubject(definitionMatch[1])) {
+      const subject = stripTerminalPunctuation(definitionMatch[1]);
+      const meaning = stripTerminalPunctuation(definitionMatch[3]).replace(/^[：:]\s*/, '');
+      if (meaning.length >= 4) {
+        return buildCard('qa', `“${subject}”是什么？`, meaning, sentence, index, prefix);
+      }
+    }
+
+    const purposeMatch = body.match(/^(.{2,28}?)(?:的作用是|作用是|的功能是|功能是)(.{3,140})$/);
+    if (purposeMatch && !isBadSubject(purposeMatch[1])) {
+      return buildCard('qa', `“${stripTerminalPunctuation(purposeMatch[1])}”的作用是什么？`, purposeMatch[2], sentence, index, prefix);
+    }
+
+    const featureMatch = body.match(/^(.{2,28}?)(?:的特点是|特点是|的特征是|特征是|的本质是|本质是)(.{3,140})$/);
+    if (featureMatch && !isBadSubject(featureMatch[1])) {
+      return buildCard('qa', `“${stripTerminalPunctuation(featureMatch[1])}”有什么特点？`, featureMatch[2], sentence, index, prefix);
+    }
+
+    const reasonMatch = body.match(/^(.{2,28}?)(?:的原因是|原因是)(.{3,140})$/);
+    if (reasonMatch && !isBadSubject(reasonMatch[1])) {
+      return buildCard('qa', `“${stripTerminalPunctuation(reasonMatch[1])}”的原因是什么？`, reasonMatch[2], sentence, index, prefix);
+    }
+
+    const goalMatch = body.match(/^(.{2,28}?)(?:的目的是|目的是|目的在于|旨在)(.{3,140})$/);
+    if (goalMatch && !isBadSubject(goalMatch[1])) {
+      return buildCard('qa', `“${stripTerminalPunctuation(goalMatch[1])}”的目的是什么？`, goalMatch[2], sentence, index, prefix);
+    }
+
+    const benefitMatch = body.match(/^(.{2,28}?)(有助于|有利于|能够|能促进|可以提高|能提高|会提高|可提高)(.{3,140})$/);
+    if (benefitMatch && !isBadSubject(benefitMatch[1])) {
+      const predicate = `${benefitMatch[2]}${benefitMatch[3]}`;
+      return buildCard('qa', `“${stripTerminalPunctuation(benefitMatch[1])}”有什么作用？`, predicate, sentence, index, prefix);
+    }
+
+    const effectMatch = body.match(/^(.{2,26}?)(?:会|能|可以)?(导致|引起|产生|促进|影响)(.{3,120})$/);
+    if (effectMatch && !isBadSubject(effectMatch[1])) {
+      const subject = stripTerminalPunctuation(effectMatch[1]);
+      const verb = effectMatch[2];
+      const result = stripTerminalPunctuation(effectMatch[3]);
+      return buildCard('qa', `“${subject}”${verb}了什么？`, result, sentence, index, prefix);
+    }
+
+    const explainMatch = body.match(/^(.{2,28}?)(?:指出|表明|说明|证明|意味着|认为)(.{4,150})$/);
+    if (explainMatch && !isBadSubject(explainMatch[1])) {
+      const verb = body.slice(explainMatch[1].length, explainMatch[1].length + 2);
+      return buildCard('qa', `根据资料，“${stripTerminalPunctuation(explainMatch[1])}”${verb}了什么？`, explainMatch[2], sentence, index, prefix);
+    }
+
+    const compareMatch = body.match(/^(.{2,24}?)比(.{2,24}?)(更|还|要)(.{2,120})$/);
+    if (compareMatch && !isBadSubject(compareMatch[1]) && !isBadSubject(compareMatch[2])) {
+      const relation = `${compareMatch[3]}${compareMatch[4]}`;
+      return buildCard('qa', `“${stripTerminalPunctuation(compareMatch[1])}”相比“${stripTerminalPunctuation(compareMatch[2])}”怎么样？`, relation, sentence, index, prefix);
+    }
+
+    const plainDefinition = body.match(/^(.{2,26}?)是(.{4,160})$/);
+    if (plainDefinition && !isBadSubject(plainDefinition[1]) && !/^.*(?:是否|是不是|还是|只是|但是|可是|而是)/.test(body)) {
+      const subject = stripTerminalPunctuation(plainDefinition[1]);
+      const meaning = stripTerminalPunctuation(plainDefinition[2]).replace(/^[：:]\s*/, '');
+      if (meaning.length >= 4 && !/^(?:因为|由于|为了|通过|由|在|对|向|把|将|被)/.test(meaning)) {
+        return buildCard('qa', `“${subject}”是什么？`, meaning, sentence, index, prefix);
+      }
+    }
+
+    return null;
+  }
+  function collectRepeatedTerms(sentences) {
+    const counts = new Map();
+    const sample = sentences.slice(0, 180).join(' ').slice(0, 36000);
+    const runs = sample.match(/[\u3400-\u9fff]{3,32}/g) || [];
+    for (const run of runs) {
+      const maxLength = Math.min(8, run.length);
+      for (let length = 3; length <= maxLength; length += 1) {
+        for (let start = 0; start <= run.length - length; start += 1) {
+          const term = run.slice(start, start + length);
+          if (STOP_TERMS.has(term)) continue;
+          counts.set(term, (counts.get(term) || 0) + 1);
+        }
+      }
+    }
+    return [...counts.entries()]
+      .filter(([term, count]) => count >= 2 && term.length >= 3)
+      .sort((a, b) => (b[1] * 3 + b[0].length * 2) - (a[1] * 3 + a[0].length * 2))
+      .slice(0, 30)
+      .map(([term]) => term);
+  }
+
+  function clozeCandidates(sentence, repeatedTerms) {
+    const candidates = [];
+    const add = (value) => {
+      const clean = stripTerminalPunctuation(value).replace(/^[：:，,\s]+|[：:，,\s]+$/g, '').trim();
+      if (clean.length >= 2 && clean.length <= 28 && !STOP_TERMS.has(clean) && !candidates.includes(clean)) {
+        candidates.push(clean);
+      }
+    };
+
+    const quoted = sentence.match(/[“"「『《]([^”"」』》]{2,18})[”"」』》]/g) || [];
+    for (const chunk of quoted) add(chunk.replace(/^[“"「『《]|[”"」』》]$/g, ''));
+
+    const namedPatterns = [
+      /(?:称为|叫做|简称|又称为|又称|定义为)([^，,。；;！？!?]{2,18})/g,
+      /(?:具有|拥有|具备)([^，,。；;！？!?]{2,14})/g,
+      /(?:用于|用来|旨在|利用|依赖|基于)([^，,。；;！？!?]{2,14})/g
+    ];
+    for (const pattern of namedPatterns) {
+      let match;
+      while ((match = pattern.exec(sentence))) add(match[1]);
+    }
+
+    const numberUnit = sentence.match(/\d+(?:\.\d+)?\s*(?:%|％|年|个月|月|周|天|小时|分钟|秒|米|千米|公里|kg|g|MB|GB|个|种|类|条|次|步|项)/ig) || [];
+    numberUnit.forEach(add);
+
+    const english = sentence.match(/\b[A-Za-z][A-Za-z0-9+#._-]{2,24}\b/g) || [];
+    english.forEach((term) => {
+      if (!/^(?:the|and|for|with|from|that|this|are|was|were|have|has|its|into|not|but)$/i.test(term)) add(term);
+    });
+
+    for (const term of repeatedTerms) {
+      if (sentence.includes(term)) add(term);
+    }
+
+    return candidates;
+  }
+
+  function makeCloze(sentence, index, prefix, repeatedTerms) {
+    const candidates = clozeCandidates(sentence, repeatedTerms);
+    for (const candidate of candidates) {
+      const position = sentence.indexOf(candidate);
+      if (position < 0) continue;
+      const question = `${sentence.slice(0, position)}____${sentence.slice(position + candidate.length)}`
+        .replace(/[。；;]\s*$/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!question.includes('____') || question.replace(/____/g, '').replace(/[。！？!?；;，,\s]/g, '').length < 3) continue;
+      return buildCard('cloze', question, candidate, sentence, index, prefix);
+    }
+    return null;
+  }
+
+  function generateLocalCards(text, options) {
+    const normalized = normalizeText(text);
+    if (!normalized || normalized.replace(/\s/g, '').length < 8) return [];
+    const settings = options || {};
+    const requestedMax = Number(settings.maxCards);
+    const maxCards = Number.isFinite(requestedMax) ? Math.max(1, Math.min(60, Math.floor(requestedMax))) : 24;
+    const prefix = settings.prefix || 'local';
+    const sentences = splitSentences(normalized);
+    if (!sentences.length) return [];
+    const repeatedTerms = collectRepeatedTerms(sentences);
+    const cards = [];
+    const seen = new Set();
+
+    for (let index = 0; index < sentences.length && cards.length < maxCards; index += 1) {
+      const sentence = sentences[index];
+      let card = cardFromSentence(sentence, cards.length, prefix);
+      if (!card && settings.includeCloze !== false) {
+        card = makeCloze(sentence, cards.length, prefix, repeatedTerms);
+      }
+      if (!card) continue;
+      const signature = `${card.type}|${card.question.replace(/\s/g, '').toLowerCase()}|${card.answer.replace(/\s/g, '').toLowerCase()}`;
+      if (seen.has(signature)) continue;
+      seen.add(signature);
+      cards.push(card);
+    }
+
+    return cards;
+  }
+
+  function extractJsonCandidate(raw) {
+    const cleaned = String(raw || '')
+      .trim()
+      .replace(/^```(?:json|JSON)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    if (!cleaned) return null;
+    try {
+      return JSON.parse(cleaned);
+    } catch {
+      const arrayStart = cleaned.indexOf('[');
+      const arrayEnd = cleaned.lastIndexOf(']');
+      if (arrayStart >= 0 && arrayEnd > arrayStart) {
+        try { return JSON.parse(cleaned.slice(arrayStart, arrayEnd + 1)); } catch {}
+      }
+      const objectStart = cleaned.indexOf('{');
+      const objectEnd = cleaned.lastIndexOf('}');
+      if (objectStart >= 0 && objectEnd > objectStart) {
+        try { return JSON.parse(cleaned.slice(objectStart, objectEnd + 1)); } catch {}
+      }
+      return null;
+    }
+  }
+
+  function parseAiCardsResponse(raw, maxCardsLimit) {
+    const parsed = extractJsonCandidate(raw);
+    if (!parsed) return [];
+    const list = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed.cards)
+        ? parsed.cards
+        : Array.isArray(parsed.flashcards)
+          ? parsed.flashcards
+          : [];
+    const requestedMax = Number(maxCardsLimit);
+    const limit = Number.isFinite(requestedMax) ? Math.max(1, Math.min(60, Math.floor(requestedMax))) : 60;
+    const cards = [];
+    const seen = new Set();
+
+    for (const item of list) {
+      if (!item || typeof item !== 'object' || cards.length >= limit) continue;
+      const rawQuestion = item.question ?? item.front ?? item.q ?? '';
+      const rawAnswer = item.answer ?? item.back ?? item.a ?? '';
+      if (typeof rawQuestion !== 'string' || typeof rawAnswer !== 'string') continue;
+      let question = cleanSentence(rawQuestion);
+      let answer = stripTerminalPunctuation(rawAnswer);
+      if (!question || !answer || question.length < 2 || answer.length < 1) continue;
+
+      let type = item.type === 'cloze' || item.type === '填空' ? 'cloze' : 'qa';
+      if (type === 'cloze') {
+        if (!/_{2,}|（\s*）|\(\s*\)/.test(question)) type = 'qa';
+        else question = question.replace(/（\s*）|\(\s*\)|_{2,}/, '____');
+      }
+
+      const source = typeof item.source === 'string' && item.source.trim()
+        ? trimSource(item.source.trim(), 130)
+        : 'AI 依据你提供的资料生成';
+      const signature = `${type}|${question.replace(/\s/g, '').toLowerCase()}|${answer.replace(/\s/g, '').toLowerCase()}`;
+      if (seen.has(signature)) continue;
+      seen.add(signature);
+      cards.push({
+        id: uniqueId('ai', question, answer, cards.length),
+        type,
+        question,
+        answer,
+        source,
+        known: false
+      });
+    }
+    return cards;
+  }
+
+  function buildAiCardPrompt(text, count) {
+    const source = normalizeText(text);
+    const requestedCount = Number(count);
+    const cardCount = Number.isFinite(requestedCount) ? Math.max(6, Math.min(48, Math.floor(requestedCount))) : 24;
+    const excerpt = source.slice(0, 12000);
+    const truncated = source.length > excerpt.length;
+    return [
+      '你是一位严谨的大学课程助教。请只根据下面的资料制作复习闪卡，不得补充资料中没有的事实。',
+      '',
+      '出卡要求：',
+      '1. 优先覆盖定义、分类、步骤、因果、作用和易混淆概念；不要出空泛的“本章讲了什么”。',
+      `2. 生成 ${cardCount} 张左右的卡片，每题只考一个明确知识点，问题要能独立看懂。`,
+      '3. 每张卡片只能使用 qa 或 cloze 两种类型。',
+      '4. qa 卡片给出明确问题与简洁答案；cloze 卡片的问题中必须且只能包含一个 ____，答案填被挖掉的关键词。',
+      '5. source 必须是资料中的一句原文或忠实短摘录，便于人工核对。',
+      '6. 不要重复出题。若资料太少，就少出几张，不要凑数。',
+      '7. 只输出 JSON 数组，不要 Markdown 代码块，不要额外解释。',
+      '',
+      '输出格式：',
+      '[',
+      '  {"type":"qa","question":"……？","answer":"……","source":"原文依据"},',
+      '  {"type":"cloze","question":"……____……","answer":"关键词","source":"原文依据"}',
+      ']',
+      '',
+      `资料${truncated ? `（以下为前 ${excerpt.length} 字）` : ''}：`,
+      excerpt
+    ].join('\n');
+  }
+
+  function csvEscape(value) {
+    const text = String(value == null ? '' : value);
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  function exportAnkiCsv(cards) {
+    const rows = ['Front,Back,Tags'];
+    for (const card of Array.isArray(cards) ? cards : []) {
+      if (!card || !String(card.question || '').trim() || !String(card.answer || '').trim()) continue;
+      const tag = card.type === 'cloze' ? '知卡 AI闪卡 填空' : '知卡 AI闪卡 问答';
+      rows.push([csvEscape(card.question), csvEscape(card.answer), csvEscape(tag)].join(','));
+    }
+    return `\ufeff${rows.join('\r\n')}\r\n`;
+  }
+
+  function formatQaText(cards) {
+    const usable = (Array.isArray(cards) ? cards : []).filter((card) => card && String(card.question || '').trim() && String(card.answer || '').trim());
+    if (!usable.length) return '';
+    const lines = [`知卡复习清单（共 ${usable.length} 张）`, ''];
+    usable.forEach((card, index) => {
+      lines.push(`${index + 1}. ${card.type === 'cloze' ? '【填空】' : '【问答】'} ${String(card.question).trim()}`);
+      lines.push(`答：${String(card.answer).trim()}`);
+      lines.push('');
+    });
+    return lines.join('\n').trim();
+  }
+
+  return {
+    normalizeText,
+    splitSentences,
+    generateLocalCards,
+    parseAiCardsResponse,
+    buildAiCardPrompt,
+    exportAnkiCsv,
+    formatQaText
+  };
+});
