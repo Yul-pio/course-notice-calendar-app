@@ -8,6 +8,8 @@ const statusLabel = document.querySelector('#ocr-status');
 const errorBox = document.querySelector('#timetable-error');
 const coursePanel = document.querySelector('#course-panel');
 const courseList = document.querySelector('#course-list');
+const timetablePreview = document.querySelector('#timetable-preview');
+const timetableVisual = document.querySelector('#timetable-visual');
 const courseCount = document.querySelector('#course-count');
 const downloadButton = document.querySelector('#download-timetable');
 const termStartInput = document.querySelector('#term-start');
@@ -68,6 +70,77 @@ function refreshCourseCount() {
     : `${courses.length} 条记录 · 字段已填完整`;
 }
 
+const COURSE_PALETTE = [
+  { color: '#4c6fe8', bg: '#eef2ff' },
+  { color: '#23835f', bg: '#eaf7f1' },
+  { color: '#b46624', bg: '#fff3e7' },
+  { color: '#7159c9', bg: '#f3f0ff' },
+  { color: '#b24d8d', bg: '#fff0fa' },
+  { color: '#217f99', bg: '#ebf8fb' },
+  { color: '#4452b5', bg: '#eef0ff' }
+];
+
+function coursePalette(name) {
+  let hash = 0;
+  for (const char of String(name || '未填写课程')) hash = ((hash * 31) + char.codePointAt(0)) >>> 0;
+  return COURSE_PALETTE[hash % COURSE_PALETTE.length];
+}
+
+function renderTimetablePreview() {
+  if (!timetablePreview || !timetableVisual) return;
+  timetablePreview.hidden = courses.length === 0;
+  if (!courses.length) {
+    timetableVisual.replaceChildren();
+    return;
+  }
+  const week = document.createElement('div');
+  week.className = 'timetable-week';
+  weekdays.forEach((label, day) => {
+    const column = document.createElement('section');
+    column.className = 'timetable-day';
+    const heading = document.createElement('div');
+    heading.className = 'visual-day-title';
+    const dayName = document.createElement('span');
+    dayName.textContent = label;
+    const count = document.createElement('small');
+    const dayCourses = courses.filter((course) => Number(course.day) === day)
+      .sort((a, b) => (Number(a.sectionStart) || 0) - (Number(b.sectionStart) || 0));
+    count.textContent = dayCourses.length ? `${dayCourses.length} 门` : '';
+    heading.append(dayName, count);
+    column.append(heading);
+
+    if (!dayCourses.length) {
+      const empty = document.createElement('div');
+      empty.className = 'visual-empty';
+      empty.textContent = '无课';
+      column.append(empty);
+    }
+
+    dayCourses.forEach((course) => {
+      const card = document.createElement('article');
+      card.className = 'visual-course';
+      if (courseHasBasicIssue(course)) card.classList.add('is-issue');
+      const palette = coursePalette(course.name);
+      card.style.setProperty('--course-color', palette.color);
+      card.style.setProperty('--course-bg', palette.bg);
+      const name = document.createElement('strong');
+      name.textContent = course.name.trim() || '未填写课程';
+      const weeks = document.createElement('span');
+      weeks.textContent = `周次 ${course.weeks.trim() || '待补'}`;
+      const sections = document.createElement('span');
+      sections.textContent = `第 ${course.sectionStart || '?'}-${course.sectionEnd || '?'} 节`;
+      card.append(name, weeks, sections);
+      if (course.room && course.room.trim()) {
+        const room = document.createElement('small');
+        room.textContent = course.room.trim();
+        card.append(room);
+      }
+      column.append(card);
+    });
+    week.append(column);
+  });
+  timetableVisual.replaceChildren(week);
+}
 function renderCourses() {
   courses.forEach((course) => { if (!course.id) course.id = createCourseId(); });
   const wrapper = document.createElement('div');
@@ -179,6 +252,7 @@ function renderCourses() {
   wrapper.append(table);
   courseList.replaceChildren(wrapper);
   coursePanel.hidden = false;
+  renderTimetablePreview();
   refreshCourseCount();
   updateReviewSummary();
   updateExportAvailability();
@@ -282,6 +356,7 @@ function getCourseWarnings() {
 }
 
 function updateReviewSummary() {
+  renderTimetablePreview();
   refreshCourseCount();
   if (!courses.length) {
     reviewSummary.classList.remove('has-warnings');
@@ -397,7 +472,7 @@ function loadOcrScript() {
   });
 }
 
-async function prepareImage(file, { contrast = false } = {}) {
+async function prepareImage(file, { mode = 'enhanced' } = {}) {
   const image = await createImageBitmap(file);
   const longEdge = Math.max(image.width, image.height);
   const scale = Math.min(2, Math.max(0.85, 3400 / longEdge));
@@ -407,7 +482,8 @@ async function prepareImage(file, { contrast = false } = {}) {
   const context = canvas.getContext('2d');
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-  if (contrast) context.filter = 'grayscale(1) contrast(1.35)';
+  if (mode === 'enhanced') context.filter = 'grayscale(1) contrast(1.15)';
+  else if (mode === 'color') context.filter = 'contrast(1.15) saturate(0.9)';
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   context.filter = 'none';
   image.close();
@@ -484,6 +560,7 @@ recognizeButton.addEventListener('click', async () => {
   if (!selectedFile) return;
   clearError();
   recognizeButton.disabled = true;
+  preview.classList.add('is-scanning');
   statusLabel.textContent = '正在准备本机 OCR…';
   let worker;
   try {
@@ -504,15 +581,15 @@ recognizeButton.addEventListener('click', async () => {
       }
     });
     await worker.setParameters({ tessedit_pageseg_mode: window.Tesseract.PSM.AUTO });
-    const firstImage = await prepareImage(selectedFile);
+    const firstImage = await prepareImage(selectedFile, { mode: 'enhanced' });
     const firstPass = await worker.recognize(firstImage, {}, { text: true, blocks: true });
     let bestData = firstPass.data;
     let bestCourses = parseScheduleLines(extractTextLines(bestData));
 
     if (shouldRetryOcr(bestCourses)) {
-      statusLabel.textContent = '第一次结果不完整，正在用增强模式再识别一次…';
-      const enhancedImage = await prepareImage(selectedFile, { contrast: true });
-      const secondPass = await worker.recognize(enhancedImage, {}, { text: true, blocks: true });
+      statusLabel.textContent = '第一次结果不完整，正在用备用模式再识别一次…';
+      const fallbackImage = await prepareImage(selectedFile, { mode: 'color' });
+      const secondPass = await worker.recognize(fallbackImage, {}, { text: true, blocks: true });
       const secondCourses = parseScheduleLines(extractTextLines(secondPass.data));
       if (scoreParsedCourses(secondCourses) > scoreParsedCourses(bestCourses)) {
         bestCourses = secondCourses;
@@ -536,6 +613,7 @@ recognizeButton.addEventListener('click', async () => {
     statusLabel.textContent = '识别失败';
   } finally {
     if (worker) await worker.terminate();
+    preview.classList.remove('is-scanning');
     recognizeButton.disabled = !selectedFile;
   }
 });

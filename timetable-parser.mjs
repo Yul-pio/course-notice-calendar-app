@@ -77,7 +77,7 @@ export function parseScheduleLine(line) {
 
 function cleanLineText(text) {
   return String(text || '')
-    .replace(/^[\s|｜/\-=_—–。.!！?？,，；;：:]+|[\s|｜/\-=_—–。.!！?？,，；;：:]+$/g, '')
+    .replace(/^[\s|｜/\-=_—–。.!！?？,，；;：:“”‘’"']+|[\s|｜/\-=_—–。.!！?？,，；;：:“”‘’"']+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

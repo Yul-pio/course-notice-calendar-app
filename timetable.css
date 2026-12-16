@@ -41,6 +41,30 @@
 .timetable-results[hidden] { display: none; }
 .timetable-hint { margin: 8px 0 13px 38px; }
 .course-list { width: 100%; min-width: 0; }
+/* Weekly visual preview */
+.timetable-preview { margin: 0 0 13px 38px; overflow: hidden; border: 1px solid #e2e8f2; border-radius: 12px; background: #fafcff; }
+.timetable-preview[hidden] { display: none; }
+.timetable-preview summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 13px; color: #34435b; font-size: 12px; font-weight: 750; cursor: pointer; list-style: none; }
+.timetable-preview summary::-webkit-details-marker { display: none; }
+.timetable-preview summary::before { content: '▸'; margin-right: 5px; color: var(--blue); font-size: 10px; }
+.timetable-preview[open] summary::before { content: '▾'; }
+.timetable-preview summary > span { margin-right: auto; }
+.timetable-preview summary small { color: #8a96a8; font-size: 10px; font-weight: 500; }
+.timetable-visual { overflow-x: auto; padding: 0 10px 11px; -webkit-overflow-scrolling: touch; }
+.timetable-week { display: grid; grid-template-columns: repeat(7, minmax(108px, 1fr)); gap: 8px; min-width: 784px; }
+.timetable-day { padding: 9px; border: 1px solid #e5eaf3; border-radius: 10px; background: #fff; }
+.visual-day-title { display: flex; justify-content: space-between; margin-bottom: 5px; color: #5f6e84; font-size: 11px; font-weight: 800; }
+.visual-day-title small { color: #9aa5b5; font-size: 9px; font-weight: 600; }
+.visual-course { margin-top: 7px; padding: 8px 9px; border-left: 3px solid var(--course-color, #5d79e8); border-radius: 9px; background: var(--course-bg, #eef2ff); }
+.visual-course.is-issue { outline: 1px solid #e8b75c; outline-offset: 1px; }
+.visual-course strong { display: block; color: #29374f; font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.visual-course span, .visual-course small { display: block; color: #68768b; font-size: 10px; line-height: 1.5; }
+.visual-course small { color: #7a8799; }
+.visual-empty { padding: 10px 0; color: #a4aebc; font-size: 10px; text-align: center; }
+.is-scanning { position: relative; overflow: hidden; }
+.is-scanning::before { content: ''; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, transparent 0%, #4265e80a 50%, transparent 100%); pointer-events: none; }
+.is-scanning::after { content: ''; position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, #5273f1, transparent); box-shadow: 0 0 16px 3px #5273f188; animation: timetable-scan 1.8s linear infinite; pointer-events: none; }
+@keyframes timetable-scan { from { transform: translateY(0); } to { transform: translateY(280px); } }
 
 /* Spreadsheet-like editable course table */
 .course-table-wrap {
@@ -187,7 +211,7 @@
   .setting-grid { grid-template-columns: 1fr; }
   .timetable-actions { align-items: stretch; flex-direction: column; }
   .timetable-actions .primary-button { width: 100%; }
-  .timetable-hint { margin-left: 0; }
+  .timetable-hint, .timetable-preview { margin-left: 0; }
   .course-table-wrap { max-height: 58vh; }
   .result-footer { align-items: stretch; flex-direction: column; }
   .result-footer > button { width: 100%; }
