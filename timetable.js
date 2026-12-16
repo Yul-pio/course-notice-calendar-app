@@ -59,14 +59,86 @@ function updateCourseRowIssues(row, course) {
   row.classList.toggle('sections-invalid', sectionsAreInvalid(course));
 }
 
+function analyzeCourseConflicts() {
+  const duplicateIndexes = new Set();
+  const conflictIndexes = new Set();
+  const duplicateKeys = new Map();
+  let duplicateCount = 0;
+  courses.forEach((course, index) => {
+    const key = [
+      normalizeText(course.name).toLowerCase(),
+      course.day,
+      getCourseWeeks(course).join(','),
+      course.sectionStart,
+      course.sectionEnd,
+      normalizeText(course.room).toLowerCase()
+    ].join('|');
+    if (duplicateKeys.has(key)) {
+      duplicateCount += 1;
+      duplicateIndexes.add(index);
+      duplicateIndexes.add(duplicateKeys.get(key));
+    } else {
+      duplicateKeys.set(key, index);
+    }
+  });
+
+  const periods = parsePeriodTimes(periodTimesInput.value);
+  const occurrences = new Map();
+  courses.forEach((course, courseIndex) => {
+    const start = periods.get(Number(course.sectionStart))?.start;
+    const end = periods.get(Number(course.sectionEnd))?.end;
+    if (!start || !end) return;
+    const startMinutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
+    const endMinutes = Number(end.slice(0, 2)) * 60 + Number(end.slice(3));
+    if (endMinutes <= startMinutes) return;
+    getCourseWeeks(course).forEach((week) => {
+      const key = `${week}:${course.day}`;
+      const entries = occurrences.get(key) ?? [];
+      entries.push({ courseIndex, course, startMinutes, endMinutes, week });
+      occurrences.set(key, entries);
+    });
+  });
+
+  const conflictKeys = new Set();
+  const conflictExamples = new Set();
+  occurrences.forEach((entries) => {
+    entries.forEach((first, index) => {
+      entries.slice(index + 1).forEach((second) => {
+        if (first.courseIndex === second.courseIndex) return;
+        if (first.startMinutes < second.endMinutes && second.startMinutes < first.endMinutes) {
+          conflictKeys.add(`${first.courseIndex}:${second.courseIndex}:${first.week}`);
+          conflictIndexes.add(first.courseIndex);
+          conflictIndexes.add(second.courseIndex);
+          conflictExamples.add(`第${first.week}周${weekdays[first.course.day]}：${first.course.name} / ${second.course.name}`);
+        }
+      });
+    });
+  });
+
+  return {
+    duplicateIndexes,
+    conflictIndexes,
+    duplicateCount,
+    conflictCount: conflictKeys.size,
+    conflictExamples: [...conflictExamples]
+  };
+}
+
 function refreshCourseCount() {
   if (!courses.length) {
     courseCount.textContent = '0 条记录';
     return;
   }
-  const flagged = courses.filter(courseHasBasicIssue).length;
-  courseCount.textContent = flagged
-    ? `${courses.length} 条记录 · ${flagged} 条待重点核对`
+  const analysis = analyzeCourseConflicts();
+  const flaggedIndexes = new Set([
+    ...analysis.duplicateIndexes,
+    ...analysis.conflictIndexes
+  ]);
+  courses.forEach((course, index) => {
+    if (courseHasBasicIssue(course)) flaggedIndexes.add(index);
+  });
+  courseCount.textContent = flaggedIndexes.size
+    ? `${courses.length} 条记录 · ${flaggedIndexes.size} 条待重点核对`
     : `${courses.length} 条记录 · 字段已填完整`;
 }
 
@@ -93,6 +165,7 @@ function renderTimetablePreview() {
     timetableVisual.replaceChildren();
     return;
   }
+  const analysis = analyzeCourseConflicts();
   const week = document.createElement('div');
   week.className = 'timetable-week';
   weekdays.forEach((label, day) => {
@@ -103,8 +176,10 @@ function renderTimetablePreview() {
     const dayName = document.createElement('span');
     dayName.textContent = label;
     const count = document.createElement('small');
-    const dayCourses = courses.filter((course) => Number(course.day) === day)
-      .sort((a, b) => (Number(a.sectionStart) || 0) - (Number(b.sectionStart) || 0));
+    const dayCourses = courses
+      .map((course, index) => ({ course, index }))
+      .filter(({ course }) => Number(course.day) === day)
+      .sort((a, b) => (Number(a.course.sectionStart) || 0) - (Number(b.course.sectionStart) || 0));
     count.textContent = dayCourses.length ? `${dayCourses.length} 门` : '';
     heading.append(dayName, count);
     column.append(heading);
@@ -116,10 +191,11 @@ function renderTimetablePreview() {
       column.append(empty);
     }
 
-    dayCourses.forEach((course) => {
+    dayCourses.forEach(({ course, index }) => {
       const card = document.createElement('article');
       card.className = 'visual-course';
       if (courseHasBasicIssue(course)) card.classList.add('is-issue');
+      if (analysis.conflictIndexes.has(index) || analysis.duplicateIndexes.has(index)) card.classList.add('has-conflict');
       const palette = coursePalette(course.name);
       card.style.setProperty('--course-color', palette.color);
       card.style.setProperty('--course-bg', palette.bg);
@@ -140,6 +216,22 @@ function renderTimetablePreview() {
     week.append(column);
   });
   timetableVisual.replaceChildren(week);
+}
+
+function updateConflictRowClasses() {
+  const analysis = analyzeCourseConflicts();
+  courseList.querySelectorAll('.course-row').forEach((row, index) => {
+    const hasConflict = analysis.conflictIndexes.has(index);
+    const hasDuplicate = analysis.duplicateIndexes.has(index);
+    row.classList.toggle('has-conflict', hasConflict);
+    row.classList.toggle('has-duplicate', hasDuplicate);
+    const flag = row.querySelector('.course-row-flag');
+    if (flag) {
+      flag.title = hasConflict
+        ? '与同一天其他课程时间重叠'
+        : hasDuplicate ? '可能是重复的课程记录' : '这一行有需要重点核对的内容';
+    }
+  });
 }
 function renderCourses() {
   courses.forEach((course) => { if (!course.id) course.id = createCourseId(); });
@@ -215,6 +307,7 @@ function renderCourses() {
         courses[index][key] = field.type === 'number' ? Number(field.value) : field.value;
         if (fieldIndex >= 1) courses[index].provisional = false;
         updateCourseRowIssues(row, courses[index]);
+        updateConflictRowClasses();
         reviewConfirmed.checked = false;
         refreshCourseCount();
         updateReviewSummary();
@@ -224,6 +317,7 @@ function renderCourses() {
     });
     day.addEventListener('change', () => {
       courses[index].day = Number(day.value);
+      updateConflictRowClasses();
       reviewConfirmed.checked = false;
       updateReviewSummary();
       updateExportAvailability();
@@ -252,6 +346,7 @@ function renderCourses() {
   wrapper.append(table);
   courseList.replaceChildren(wrapper);
   coursePanel.hidden = false;
+  updateConflictRowClasses();
   renderTimetablePreview();
   refreshCourseCount();
   updateReviewSummary();
@@ -268,16 +363,7 @@ function makeCourseField(label, type, value) {
   return field;
 }
 function isExportReady() {
-  if (!reviewConfirmed.checked || !courses.length || !termStartInput.value) return false;
-  const firstMonday = new Date(`${termStartInput.value}T00:00:00`);
-  if (Number.isNaN(firstMonday.getTime()) || firstMonday.getDay() !== 1) return false;
-  const periods = parsePeriodTimes(periodTimesInput.value);
-  return courses.every((course) => {
-    const weeks = getCourseWeeks(course);
-    return course.name.trim() && course.name.trim() !== '待确认课程' && weeks.length && course.sectionStart > 0 &&
-      course.sectionEnd >= course.sectionStart && course.sectionEnd <= 20 &&
-      periods.has(course.sectionStart) && periods.has(course.sectionEnd);
-  });
+  return getExportBlocker() === '';
 }
 
 function getCourseWarnings() {
@@ -304,55 +390,12 @@ function getCourseWarnings() {
   const invalidWeekCount = courses.filter((course) => !getCourseWeeks(course).length).length;
   if (invalidWeekCount) warnings.push(`${invalidWeekCount} 条课程的周次格式无效`);
 
-  const duplicateKeys = new Set();
-  let duplicateCount = 0;
-  courses.forEach((course) => {
-    const key = [
-      normalizeText(course.name).toLowerCase(),
-      course.day,
-      getCourseWeeks(course).join(','),
-      course.sectionStart,
-      course.sectionEnd,
-      normalizeText(course.room).toLowerCase()
-    ].join('|');
-    if (duplicateKeys.has(key)) duplicateCount += 1;
-    duplicateKeys.add(key);
-  });
-  if (duplicateCount) warnings.push(`${duplicateCount} 条完全重复的课程记录，请检查并删除多余项`);
-
-  const occurrences = new Map();
-  courses.forEach((course, courseIndex) => {
-    const start = periods.get(Number(course.sectionStart))?.start;
-    const end = periods.get(Number(course.sectionEnd))?.end;
-    if (!start || !end) return;
-    const startMinutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
-    const endMinutes = Number(end.slice(0, 2)) * 60 + Number(end.slice(3));
-    if (endMinutes <= startMinutes) return;
-    getCourseWeeks(course).forEach((week) => {
-      const key = `${week}:${course.day}`;
-      const entries = occurrences.get(key) ?? [];
-      entries.push({ courseIndex, course, startMinutes, endMinutes, week });
-      occurrences.set(key, entries);
-    });
-  });
-  const conflicts = new Set();
-  const conflictExamples = new Set();
-  occurrences.forEach((entries) => {
-    entries.forEach((first, index) => {
-      entries.slice(index + 1).forEach((second) => {
-        if (first.courseIndex === second.courseIndex) return;
-        if (first.startMinutes < second.endMinutes && second.startMinutes < first.endMinutes) {
-          conflicts.add(`${first.courseIndex}:${second.courseIndex}:${first.week}`);
-          conflictExamples.add(`第${first.week}周${weekdays[first.course.day]}：${first.course.name} / ${second.course.name}`);
-        }
-      });
-    });
-  });
-  if (conflicts.size) {
-    const examples = [...conflictExamples].slice(0, 2).join('；');
-    warnings.push(`有 ${conflicts.size} 处上课时间重叠${examples ? `（如：${examples}）` : ''}，请确认是否识别错误`);
-  }
-  return warnings;
+  const analysis = analyzeCourseConflicts();
+  if (analysis.duplicateCount) warnings.push(`${analysis.duplicateCount} 条完全重复的课程记录，请检查并删除多余项`);
+  if (analysis.conflictCount) {
+    const examples = analysis.conflictExamples.slice(0, 2).join('；');
+    warnings.push(`有 ${analysis.conflictCount} 处上课时间重叠${examples ? `（如：${examples}）` : ''}，请确认是否识别错误`);
+  }  return warnings;
 }
 
 function updateReviewSummary() {
@@ -374,6 +417,9 @@ function getExportBlocker() {
   if (!courses.length) return '还没有课程记录，请先识别或手动添加一行。';
   const basicIssues = courses.filter(courseHasBasicIssue).length;
   if (basicIssues) return `还有 ${basicIssues} 条课程存在标黄项，请先把标黄内容修正。`;
+  const conflictInfo = analyzeCourseConflicts();
+  const redIssues = conflictInfo.conflictCount + conflictInfo.duplicateCount;
+  if (redIssues) return `发现 ${redIssues} 处时间冲突或重复记录，请先把红色行修正后再导出。`;
   if (!termStartInput.value) return '请填写第 1 周周一日期。';
   const weekStart = new Date(`${termStartInput.value}T00:00:00`);
   if (Number.isNaN(weekStart.getTime()) || weekStart.getDay() !== 1) return '第 1 周日期需要选择周一。';
