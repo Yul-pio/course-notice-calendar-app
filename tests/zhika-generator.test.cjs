@@ -195,3 +195,55 @@ test('AI 卡片必须通过原文出处、答案和填空还原校验', () => {
     '填空题必须且只能有一个空格'
   ]);
 });
+
+test('PDF 提取的部首兼容字符和控制分隔符能还原成可读中文', () => {
+  const raw = '四⼤理论成果\u0001极简考点汇总\u0001核⼼内容\u0001活的灵魂：实事求是、群众路线、独⽴⾃主';
+  const normalized = zhika.normalizeText(raw);
+  assert.match(normalized, /四大理论成果/);
+  assert.match(normalized, /核心内容/);
+  assert.match(normalized, /独立自主/);
+  assert.ok(!/[\u0001\u2f00-\u2fdf]/.test(normalized));
+});
+
+test('真实考点提纲格式：按理论、小节和属性生成原子问答，并忽略脚注与速记口号', () => {
+  const raw = [
+    '四⼤理论成果\u0001极简考点汇总\u0001四⼤理论成果\u0001极简考点汇总',
+    '⼀、⽑泽东思想\u0001发展过程\u0001萌芽：⼤⾰命时期；形成：⼟地⾰命（农村包围城市道路）；成熟：遵义会议后⾄抗战时期；建国后\n继续发展。',
+    '核⼼内容\u0001活的灵魂：实事求是、群众路线、独⽴⾃主\u0001核⼼道路：农村包围城市、武装夺取政权',
+    '确⽴会议\u00011945\u0001年\u0001中共七⼤：确⽴为党的指导思想、写⼊党章',
+    '三、三个代表重要思想\u0001（注：部分内容可能由\u0001AI\u0001⽣成）发展过程\u00012000\u0001年⾸次提出；2002\u0001年正式确⽴为指导思想。',
+    '核⼼内容\u0001解决问题：建设什么样的党、怎样建设党\u0001确⽴会议\u00012002\u0001年\u0001中共⼗六⼤：确⽴为指导思想、写⼊党章\u0001终极速记时间线\u0001七⼤⽑思想、⼗五⼤邓理论'
+  ].join('\u0001');
+  const cards = zhika.generateLocalCards(raw, { maxCards: 36 });
+  assert.equal(cards.length, 13);
+  assert.ok(cards.every((card) => card.type === 'qa'));
+  assert.ok(cards.every((card) => !card.question.includes('部分内容可能由') && !card.question.includes('速记')));
+  assert.ok(cards.every((card) => !/[\u0001\u2ed3\u2ea0-\u2eff]/.test(`${card.question}${card.answer}${card.source}`)));
+  assert.deepEqual(cards.slice(0, 4).map((card) => [card.question, card.answer]), [
+    ['毛泽东思想在“萌芽”阶段对应什么？', '大革命时期'],
+    ['毛泽东思想在“形成”阶段对应什么？', '土地革命（农村包围城市道路）'],
+    ['毛泽东思想在“成熟”阶段对应什么？', '遵义会议后至抗战时期'],
+    ['毛泽东思想建国后的发展情况是什么？', '继续发展']
+  ]);
+  assert.equal(cards[4].question, '毛泽东思想的活的灵魂包括哪些内容？');
+  assert.equal(cards[4].answer, '实事求是、群众路线、独立自主');
+  assert.equal(cards[6].question, '毛泽东思想的确立会议是什么？');
+  assert.equal(cards[6].answer, '1945年中共七大');
+  assert.equal(cards[7].question, '毛泽东思想在1945年中共七大上被如何确立？');
+  assert.equal(cards[7].answer, '确立为党的指导思想、写入党章');
+  assert.equal(cards[8].question, '三个代表重要思想于哪一年首次提出？');
+  assert.equal(cards[8].answer, '2000年');
+  assert.equal(cards[9].question, '三个代表重要思想于哪一年正式确立为指导思想？');
+  assert.equal(cards[9].answer, '2002年');
+  assert.equal(cards[10].question, '三个代表重要思想要解决的问题是什么？');
+  assert.equal(cards[11].question, '三个代表重要思想的确立会议是什么？');
+  assert.equal(cards[11].answer, '2002年中共十六大');
+});
+
+test('发展过程里的年份事件会反问你对应哪一年，而不是只答“提出”', () => {
+  const outline = '二、邓小平理论\n发展过程\n1978十一届三中全会开启改革开放；1992南方谈话理论成熟。\n核心内容\n精髓：解放思想、实事求是\n确立会议\n1997年中共十五大：命名邓小平理论，确立为指导思想、写入党章';
+  const cards = zhika.generateLocalCards(outline, { maxCards: 36 });
+  assert.ok(cards.some((card) => card.question === '邓小平理论发展过程中，“十一届三中全会开启改革开放”对应哪一年？' && card.answer === '1978年'));
+  assert.ok(cards.some((card) => card.question === '邓小平理论的精髓是什么？' && card.answer === '解放思想、实事求是'));
+  assert.ok(cards.some((card) => card.question === '邓小平理论的确立会议是什么？' && card.answer === '1997年中共十五大'));
+});

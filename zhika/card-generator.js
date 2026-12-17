@@ -15,7 +15,28 @@
 
   const CARD_TYPES = new Set(['vocab', 'qa', 'cloze', 'definition']);
   const DECORATIVE_SYMBOL_RE = /[\u25a0-\u25ff\u2600-\u27bf\u2b00-\u2bff\ue000-\uf8ff\ufffd\ufe0f\u20e3\p{Extended_Pictographic}]/gu;
+  const CONTROL_CHARACTER_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
+  const CJK_RADICAL_RE = /[\u2e80-\u2eff]/g;
+  const CJK_RADICAL_EQUIVALENTS = {
+    '\u2ea0': '民', '\u2eb0': '纟', '\u2ec5': '见', '\u2ec6': '角', '\u2ec8': '讠', '\u2ec9': '贝',
+    '\u2ecb': '车', '\u2ecc': '辶', '\u2ed0': '钅', '\u2ed3': '长', '\u2ed4': '门', '\u2ed8': '青',
+    '\u2ed9': '韦', '\u2eda': '页', '\u2edb': '风', '\u2edc': '飞', '\u2ee2': '马', '\u2ee5': '鱼',
+    '\u2ee6': '鸟', '\u2ee7': '卤', '\u2ee8': '麦', '\u2ee9': '黄', '\u2eea': '黾', '\u2eec': '齐',
+    '\u2eee': '齿', '\u2ef0': '龙', '\u2ef3': '龟'
+  };
   let zhWordSegmenter = null;
+
+  function normalizeCompatibility(value) {
+    let text = String(value == null ? '' : value);
+    if (typeof text.normalize === 'function') {
+      try {
+        text = text.normalize('NFKC');
+      } catch {
+        // Older browsers may not support NFKC for every code point; the rest of the cleanup still runs.
+      }
+    }
+    return text.replace(CJK_RADICAL_RE, (character) => CJK_RADICAL_EQUIVALENTS[character] || character);
+  }
 
   function normalizeCardType(value) {
     const raw = String(value || '').trim().toLowerCase();
@@ -28,7 +49,8 @@
   }
 
   function normalizeText(value) {
-    return String(value == null ? '' : value)
+    return normalizeCompatibility(value)
+      .replace(CONTROL_CHARACTER_RE, ' ')
       .replace(/\r\n?/g, '\n')
       .replace(DECORATIVE_SYMBOL_RE, '\n')
       .replace(/[\u00a0\u3000]/g, ' ')
@@ -86,7 +108,7 @@
 
   function trimSource(sentence, maxLength) {
     const limit = maxLength || 110;
-    const clean = normalizeText(sentence).replace(/\s+/g, ' ');
+    const clean = String(sentence == null ? '' : sentence).replace(/\s+/g, ' ').trim();
     return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
   }
 
@@ -267,6 +289,172 @@
 
     return null;
   }
+
+  const OUTLINE_SECTION_KINDS = new Map([
+    ['发展过程', 'process'], ['形成过程', 'process'], ['演变过程', 'process'], ['发展历程', 'process'], ['历史进程', 'process'],
+    ['核心内容', 'core'], ['主要内容', 'core'], ['基本内容', 'core'], ['核心观点', 'core'], ['主要观点', 'core'], ['科学内涵', 'core'],
+    ['确立会议', 'meeting'], ['指导地位的确立', 'meeting'], ['确立标志', 'meeting']
+  ]);
+
+  function polishOutlinePunctuation(text) {
+    return String(text || '')
+      .replace(/,/g, '，')
+      .replace(/;/g, '；')
+      .replace(/:/g, '：')
+      .replace(/\(/g, '（')
+      .replace(/\)/g, '）')
+      .replace(/[ \t\u3000]+/g, ' ')
+      .trim();
+  }
+
+  function outlineTokens(value) {
+    let text = normalizeCompatibility(value);
+    text = text.replace(/[（(]\s*注\s*[:：][\s\S]{0,100}?生成\s*[）)]/g, '\n');
+    text = text.replace(CONTROL_CHARACTER_RE, '\n').replace(/\r\n?/g, '\n');
+    return text
+      .split(/\n+/)
+      .map((line) => polishOutlinePunctuation(line))
+      .filter(Boolean);
+  }
+
+  function isOutlineHeadingLike(token) {
+    const clean = String(token || '').replace(/[：:]\s*$/, '').trim();
+    if (clean.length < 2 || clean.length > 18) return false;
+    if (!/^[\u3400-\u9fff]+$/.test(clean)) return false;
+    return !/[，,、；;。！？!?（）()：:]/.test(clean);
+  }
+
+  function parseOutlineTopics(value) {
+    const tokens = outlineTokens(value);
+    const topics = [];
+    let topic = null;
+    let section = null;
+
+    const finishSection = () => {
+      if (!topic || !section) return;
+      if (!section.raw.length) {
+        section = null;
+        return;
+      }
+      const items = section.kind === 'core'
+        ? section.raw.slice()
+        : [section.raw.join('').replace(/\s+/g, ' ').trim()].filter(Boolean);
+      if (items.length) topic.sections.push({ kind: section.kind, items });
+      section = null;
+    };
+
+    for (const token of tokens) {
+      const numberedTopic = token.match(/^([一二三四五六七八九十百]+)[、.．]\s*(.+)$/);
+      if (numberedTopic) {
+        finishSection();
+        if (topic && topic.sections.length) topics.push(topic);
+        topic = { name: stripTerminalPunctuation(numberedTopic[2]).trim(), sections: [] };
+        continue;
+      }
+      if (!topic) continue;
+
+      const headingKey = token.replace(/[：:]\s*$/, '').trim();
+      const kind = OUTLINE_SECTION_KINDS.get(headingKey);
+      if (kind) {
+        finishSection();
+        section = { kind, raw: [] };
+        continue;
+      }
+      if (isOutlineHeadingLike(token)) {
+        finishSection();
+        continue;
+      }
+      if (!section) continue;
+
+      if (section.kind === 'core') {
+        const startsItem = /^[^：:]{1,16}[：:]\s*\S/.test(token);
+        if (startsItem || !section.raw.length) section.raw.push(token);
+        else section.raw[section.raw.length - 1] += token;
+      } else {
+        section.raw.push(token);
+      }
+    }
+    finishSection();
+    if (topic && topic.sections.length) topics.push(topic);
+    return topics;
+  }
+
+  function generateOutlineCards(value, prefix) {
+    const topics = parseOutlineTopics(value);
+    if (!topics.length) return [];
+    const cards = [];
+    const add = (type, question, answer, source) => {
+      const cleanAnswer = stripTerminalPunctuation(answer).trim();
+      if (!cleanAnswer || cleanAnswer.length > 160) return false;
+      cards.push(buildCard(type, question, cleanAnswer, source, cards.length, prefix || 'outline'));
+      return true;
+    };
+
+    for (const topic of topics) {
+      const name = topic.name;
+      for (const section of topic.sections) {
+        if (section.kind === 'process') {
+          const block = section.items[0];
+          if (!block) continue;
+          let added = 0;
+          const segments = block.split(/[；;]/).map((part) => part.trim()).filter(Boolean);
+          for (const rawSegment of segments) {
+            const segment = stripTerminalPunctuation(rawSegment).trim();
+            const labelMatch = segment.match(/^([^：:]{2,14})[：:]\s*(.{2,120})$/);
+            if (labelMatch && !/^\d/.test(labelMatch[1])) {
+              const label = stripTerminalPunctuation(labelMatch[1]).trim();
+              const detail = stripTerminalPunctuation(labelMatch[2]).trim();
+              if (detail.length >= 2 && add('qa', `${name}在“${label}”阶段对应什么？`, detail, rawSegment)) added += 1;
+              continue;
+            }
+            const timeline = segment.match(/^(\d{4})(?:年)?\s*(.{2,100})$/);
+            if (timeline) {
+              const year = `${timeline[1]}年`;
+              const event = timeline[2].trim();
+              const question = /^(?:首次提出|正式提出|提出|正式确立|确立为|写入党章|载入党章|加入党章)/.test(event)
+                ? `${name}于哪一年${event}？`
+                : `${name}发展过程中，“${event}”对应哪一年？`;
+              if (add('qa', question, year, rawSegment)) added += 1;
+              continue;
+            }
+            const later = segment.match(/^(建国后|新中国成立后|改革开放以来|党的十八大以来|新时代|进入新时代)(.{2,80})$/);
+            if (later) {
+              if (add('qa', `${name}${later[1]}的发展情况是什么？`, later[2], rawSegment)) added += 1;
+            }
+          }
+          if (!added && block.length <= 140) add('qa', `${name}的发展过程是什么？`, block, block);
+        } else if (section.kind === 'core') {
+          for (const rawItem of section.items) {
+            const item = stripTerminalPunctuation(rawItem).trim();
+            const match = item.match(/^([^：:]{1,16})[：:]\s*(.+)$/);
+            if (!match) continue;
+            const label = stripTerminalPunctuation(match[1]).trim();
+            const detail = stripTerminalPunctuation(match[2]).trim();
+            if (!label || detail.length < 1) continue;
+            let question;
+            if (/^(?:解决问题|回答的问题|核心问题)$/.test(label)) question = `${name}要解决的问题是什么？`;
+            else if (/^活的灵魂$/.test(label)) question = `${name}的活的灵魂包括哪些内容？`;
+            else question = `${name}的${label}是什么？`;
+            add('qa', question, detail, item);
+          }
+        } else if (section.kind === 'meeting') {
+          const block = stripTerminalPunctuation(section.items[0] || '').trim();
+          if (!block) continue;
+          const colon = block.match(/^([^：:]{2,60})[：:]\s*(.{2,120})$/);
+          if (colon) {
+            const meeting = stripTerminalPunctuation(colon[1]).trim();
+            const action = stripTerminalPunctuation(colon[2]).trim();
+            add('qa', `${name}的确立会议是什么？`, meeting, block);
+            add('qa', `${name}在${meeting}上被如何确立？`, action, block);
+          } else {
+            add('qa', `${name}的确立会议是什么？`, block, block);
+          }
+        }
+      }
+    }
+    return cards;
+  }
+
   function clozeCandidates(sentence) {
     const candidates = [];
     const add = (value) => {
@@ -323,6 +511,8 @@
     const requestedMax = Number(settings.maxCards);
     const maxCards = Number.isFinite(requestedMax) ? Math.max(1, Math.min(60, Math.floor(requestedMax))) : 24;
     const prefix = settings.prefix || 'local';
+    const outlineCards = generateOutlineCards(text, prefix);
+    if (outlineCards.length) return outlineCards.slice(0, maxCards);
     const sentences = splitSentences(normalized);
     if (!sentences.length) return [];
     const cards = [];

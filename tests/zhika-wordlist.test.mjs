@@ -88,3 +88,10 @@ test('词表识别覆盖率和疑似词表保护能拦截格式不完整的资�
   assert.equal(parseWordListText(damaged).cards.length, 3);
   assert.equal(looksLikeEnglishVocabulary(damaged), true);
 });
+
+test('PDF 中的控制分隔符和兼容字符不会打断英语词表识别', () => {
+  const pdfText = 'List 1 1. peril [\'perəl] n. 严重危险\u00012. experienced [ɪk\'spɪəriənst] a. 有经验的\u00013. confess [kən\'fes] v. 承认；坦白';
+  const result = parseWordListText(pdfText);
+  assert.equal(result.cards.length, 3);
+  assert.deepEqual(result.cards.map((card) => card.word), ['peril', 'experienced', 'confess']);
+});

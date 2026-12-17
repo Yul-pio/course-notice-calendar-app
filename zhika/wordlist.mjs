@@ -25,6 +25,12 @@ function normalizeCell(value) {
 }
 
 const DECORATIVE_BOUNDARY = /[\u25a0-\u25ff\u2600-\u27bf\u2b00-\u2bff\ue000-\uf8ff\ufffd\ufe0f\u20e3\p{Extended_Pictographic}]/gu;
+const CONTROL_CHARACTER_BOUNDARY = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
+const CJK_RADICAL_EQUIVALENTS = {
+  '\u2ea0': '民', '\u2ec5': '见', '\u2ec9': '贝', '\u2ecb': '车', '\u2ed3': '长', '\u2ed4': '门',
+  '\u2ed8': '青', '\u2eda': '页', '\u2edb': '风', '\u2edc': '飞', '\u2ee2': '马', '\u2ee5': '鱼',
+  '\u2ee6': '鸟', '\u2ee8': '麦', '\u2ee9': '黄', '\u2eec': '齐', '\u2eee': '齿', '\u2ef0': '龙', '\u2ef3': '龟'
+};
 const ENGLISH_PART_OF_SPEECH = String.raw`(?:interj|abbr|adj|adv|prep|conj|pron|modal|aux|art|int|num|pl|vt|vi|n|v|a|ad)\.`;
 const VOCAB_ENTRY_PATTERN = new RegExp(
   String.raw`(?:(\d{1,3})\s*[.、)．]\s*)?` +
@@ -36,7 +42,17 @@ const VOCAB_ENTRY_PATTERN = new RegExp(
 );
 
 function normalizeVocabText(value) {
-  return String(value == null ? '' : value)
+  let text = String(value == null ? '' : value);
+  if (typeof text.normalize === 'function') {
+    try {
+      text = text.normalize('NFKC');
+    } catch {
+      // Continue with the remaining cleanup when NFKC is unavailable.
+    }
+  }
+  return text
+    .replace(CONTROL_CHARACTER_BOUNDARY, '\n')
+    .replace(/[\u2e80-\u2eff]/g, (character) => CJK_RADICAL_EQUIVALENTS[character] || character)
     .replace(/\r\n?/g, '\n')
     .replace(DECORATIVE_BOUNDARY, '\n')
     .replace(/[\u00a0\u3000]/g, ' ')
@@ -44,6 +60,15 @@ function normalizeVocabText(value) {
     .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+function polishChinesePunctuation(value) {
+  return String(value || '')
+    .replace(/,/g, '，')
+    .replace(/;/g, '；')
+    .replace(/:/g, '：')
+    .replace(/\(/g, '（')
+    .replace(/\)/g, '）');
 }
 
 export function parseWordListText(text, sourceLabel = '原文词表') {
@@ -59,7 +84,7 @@ export function parseWordListText(text, sourceLabel = '原文词表') {
     const word = normalizeCell(match[2]);
     const phonetic = normalizeCell(match[3] || '');
     const partOfSpeech = normalizeCell(match[4] || '');
-    const definition = normalizeCell(match[5] || '');
+    const definition = normalizeCell(polishChinesePunctuation(match[5] || ''));
     if (!word || !definition) continue;
     matchedChars += match[0].replace(/\s/g, '').length;
     const meaning = `${partOfSpeech} ${definition}`.trim();

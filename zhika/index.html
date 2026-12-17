@@ -11,8 +11,8 @@
   <meta property="og:description" content="上传英语词表、PDF、Word 或粘贴笔记，识别结构后生成单词卡、问答卡和填空卡；逐条核对后直接复习，也能导出 Anki。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>知卡｜笔记一键变复习闪卡</title>
-  <link rel="stylesheet" href="../styles.css?v=20261217-4">
-  <link rel="stylesheet" href="zhika.css?v=20261217-4">
+  <link rel="stylesheet" href="../styles.css?v=20261217-6">
+  <link rel="stylesheet" href="zhika.css?v=20261217-6">
 </head>
 <body class="zhika-page">
   <main class="shell zhika-shell" id="top">
@@ -108,11 +108,11 @@
           <span class="local-note"><span class="local-note-dot" aria-hidden="true"></span>资料只在当前页面本地处理；卡组与复习记录保存在当前浏览器。扫描版 PDF 需要先转成可复制文字。</span>
         </div>
         <div class="input-footer zhika-input-footer">
-          <label class="card-count-field" for="max-cards">目标卡片数
+          <label class="card-count-field" for="max-cards">目标卡片数（上限）
             <select id="max-cards">
               <option value="12">12 张</option>
-              <option value="24" selected>24 张</option>
-              <option value="36">36 张</option>
+              <option value="24">24 张</option>
+              <option value="36" selected>36 张</option>
               <option value="48">48 张</option>
             </select>
           </label>
@@ -344,7 +344,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="../contact.js" defer></script>
-  <script src="card-generator.js?v=20261217-4"></script>
-  <script type="module" src="app.js?v=20261217-4"></script>
+  <script src="card-generator.js?v=20261217-6"></script>
+  <script type="module" src="app.js?v=20261217-6"></script>
 </body>
 </html>

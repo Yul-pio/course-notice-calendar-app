@@ -1,5 +1,5 @@
 import { extractDocument } from './file-extractor.js';
-import { parseWordListFile, parseWordListText, looksLikeEnglishVocabulary } from './wordlist.mjs?v=20261217-4';
+import { parseWordListFile, parseWordListText, looksLikeEnglishVocabulary } from './wordlist.mjs?v=20261217-6';
 import { cardsForMode, gradeCard, normalizeSchedule, modeCounts, dateKey, addDays } from './review-scheduler.mjs';
 import { buildAnkiPackageZip } from './anki-export.mjs';
 import { loadCurrentDeck, saveCurrentDeck, clearCurrentDeck, createBackup, parseBackup } from './storage.mjs';
@@ -341,7 +341,7 @@ function generateLocalCards(options) {
   const extraHint = cards.length < Math.min(requested, 6)
     ? ' 当前资料较短，所以先出这么多。'
     : '';
-  replaceCards(cards, `已按明确句式生成 ${cards.length} 张草稿，只覆盖能从原文直接确定的知识点。请先逐条核对；需要补全更多内容或更自然的问法，可使用下方 AI 精制。${extraHint}`);
+  replaceCards(cards, `已按明确句式或考点提纲生成 ${cards.length} 张草稿，只覆盖能从原文直接确定的知识点。请先逐条核对；需要补全更多内容或更自然的问法，可使用下方 AI 精制。${extraHint}`);
   elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return true;
 }
@@ -780,7 +780,9 @@ async function handleFiles(fileList) {
         }
         textFiles += 1;
         textParts.push(result.text);
-        metaParts.push(`${file.name}：${result.kind}${result.pageCount ? '，' + result.pageCount + ' 页' : ''}，${encoding}，约 ${compactLength(result.text).toLocaleString('zh-CN')} 字`);
+        const localPreview = ZhikaCards.generateLocalCards(result.text, { maxCards: 60 });
+        const previewHint = localPreview.length ? `，可生成本地草稿约 ${localPreview.length} 张` : '，需要补充完整句子或使用 AI 精制';
+        metaParts.push(`${file.name}：${result.kind}${result.pageCount ? '，' + result.pageCount + ' 页' : ''}，${encoding}，约 ${compactLength(result.text).toLocaleString('zh-CN')} 字${previewHint}`);
         const preview = result.text.slice(0, 1800) + (result.text.length > 1800 ? '\n…' : '');
         previewBlocks.push(`[文本] ${file.name}\n${preview}`);
       }
