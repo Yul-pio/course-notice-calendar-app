@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseWordListCsvText, parseWordListText, parseXlsxArrayBuffer, rowsToVocabCards, detectDelimiter } from '../zhika/wordlist.mjs';
+import { parseWordListCsvText, parseWordListText, looksLikeEnglishVocabulary, parseXlsxArrayBuffer, rowsToVocabCards, detectDelimiter } from '../zhika/wordlist.mjs';
 import { createStoredZip } from '../zhika/anki-export.mjs';
 
 test('CSV 词表自动识别单词、释义、音标和例句列', () => {
@@ -75,4 +75,16 @@ test('没有音标的词组词条和不同词性写法也能识别', () => {
 test('普通文章和中文笔记不会被误判为英语词表', () => {
   assert.equal(parseWordListText('马克思主义中国化是指将马克思主义基本原理同中国具体实际相结合。').cards.length, 0);
   assert.equal(parseWordListText('This is a normal English paragraph. It explains something without vocabulary entries.').cards.length, 0);
+});
+
+test('词表识别覆盖率和疑似词表保护能拦截格式不完整的资料', () => {
+  const valid = "List 1 1. peril ['perəl] n. 严重危险☞2. experienced [ɪk'spɪəriənst] a. 有经验的☞3. confess [kən'fes] v. 承认；坦白";
+  const parsed = parseWordListText(valid);
+  assert.ok(parsed.coverage > 0.65);
+  assert.equal(looksLikeEnglishVocabulary(valid), true);
+  assert.equal(looksLikeEnglishVocabulary('This is a normal English paragraph. It explains something.'), false);
+
+  const damaged = "peril ['perəl] n. 严重危险☞experienced [ɪk'spɪəriənst] a. 有经验的☞confess [kən'fes] v. 承认";
+  assert.equal(parseWordListText(damaged).cards.length, 3);
+  assert.equal(looksLikeEnglishVocabulary(damaged), true);
 });

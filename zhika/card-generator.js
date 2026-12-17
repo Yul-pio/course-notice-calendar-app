@@ -214,7 +214,7 @@
       return buildCard('qa', `“${stripTerminalPunctuation(purposeMatch[1])}”的作用是什么？`, purposeMatch[2], sentence, index, prefix);
     }
 
-    const featureMatch = body.match(/^(.{2,28}?)(?:的特点是|特点是|的特征是|特征是|的本质是|本质是)(.{3,140})$/);
+    const featureMatch = body.match(/^(.{2,28}?)(?:的特点是|特点是)(.{3,140})$/);
     if (featureMatch && !isBadSubject(featureMatch[1])) {
       return buildCard('qa', `“${stripTerminalPunctuation(featureMatch[1])}”有什么特点？`, featureMatch[2], sentence, index, prefix);
     }
@@ -423,6 +423,39 @@
     return cards;
   }
 
+  function compactEvidence(value) {
+    return String(value == null ? '' : value)
+      .toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/[\p{P}\p{S}]/gu, '');
+  }
+
+  function validateAiCards(cards, sourceText) {
+    const source = compactEvidence(sourceText);
+    const accepted = [];
+    const rejected = [];
+    for (const [index, card] of (Array.isArray(cards) ? cards : []).entries()) {
+      if (!card || typeof card !== 'object') continue;
+      const question = String(card.question || '');
+      const answer = String(card.answer || '');
+      const evidence = compactEvidence(card.source);
+      const compactAnswer = compactEvidence(answer);
+      const reject = (reason) => rejected.push({ index, question, answer, reason });
+
+      if (compactAnswer.length < 1) { reject('缺少答案'); continue; }
+      if (!evidence || evidence.length < 4 || !source.includes(evidence)) { reject('原文依据未在资料中找到'); continue; }
+      if (!source.includes(compactAnswer)) { reject('答案未在原文中找到'); continue; }
+      if (card.type === 'cloze') {
+        const blanks = question.match(/_{2,}/g) || [];
+        if (blanks.length !== 1) { reject('填空题必须且只能有一个空格'); continue; }
+        const restored = compactEvidence(question.replace(/_{2,}/g, answer));
+        if (!restored || !source.includes(restored)) { reject('答案填回后与原文不一致'); continue; }
+      }
+      accepted.push(card);
+    }
+    return { cards: accepted, rejected };
+  }
+
   function buildAiCardPrompt(text, count) {
     const source = normalizeText(text);
     const requestedCount = Number(count);
@@ -430,15 +463,19 @@
     const excerpt = source.slice(0, 12000);
     const truncated = source.length > excerpt.length;
     return [
-      '你是一位严谨的大学课程助教。请只根据下面的资料制作复习闪卡，不得补充资料中没有的事实。',
+      '你是一位严谨的大学课程助教。请只根据下面的资料制作能直接用于检索练习的复习闪卡，不得补充资料中没有的事实，不得把猜测写成答案。',
       '',
-      '出卡要求：',
-      '1. 优先覆盖定义、分类、步骤、因果、作用和易混淆概念；不要出空泛的“本章讲了什么”。',
-      `2. 生成 ${cardCount} 张左右的卡片，每题只考一个明确知识点，问题要能独立看懂。`,
-      '3. 每张卡片只能使用 qa、cloze、definition、vocab 四种类型。',
-      '4. qa 给出明确问题与简洁答案；definition 考术语定义；vocab 考单词释义，并尽量提供 phonetic 和 example；cloze 的问题中必须且只能包含一个 ____，答案填被挖掉的关键词。',
-      '5. source 必须是资料中的一句原文或忠实短摘录，便于人工核对。',
-      '6. 不要重复出题。若资料太少，就少出几张，不要凑数。',
+      '先判断资料类型，再选择最合适的题型：',
+      'A. 英语词汇表（单词或词组 + 音标 + 词性 + 中文释义）：一个词条只出一张 vocab 卡；question 填英文词头，answer 填“词性 + 完整中文释义”，phonetic 填原音标，source 复制原词条。不要把多个词条连成填空或问答。',
+      'B. 中文笔记或课件：优先覆盖定义、分类、步骤、因果、作用和易混淆概念；不要出空泛的“本章讲了什么”。',
+      '',
+      '质量规则（必须遵守）：',
+      `1. 生成 ${cardCount} 张左右的卡片，并遵循“一张卡只考一个事实”：不要把多个并列要点塞进同一题；问题要脱离原文也能独立看懂，答案要短而明确。`,
+      '2. 每张卡片只能使用 qa、cloze、definition、vocab 四种类型。',
+      '3. qa 用于明确的问题与答案；definition 用于术语定义；vocab 用于英语单词，并尽量提供 phonetic 和 example。',
+      '4. cloze 只能取资料中的一个完整句子，把其中一个完整、关键、有区分度的词或数字替换成 ____；整题必须且只能有一个 ____。不得挖半个词、虚词、标点或无关内容；把答案填回去必须能原样读通。拿不准时改用 qa，不要硬做填空。',
+      '5. source 必须是能从资料中逐字核对到的连续原文或忠实短摘录，不得编造出处，不要用“根据资料”等笼统描述。',
+      '6. 不要重复出题。若资料太少、乱码、词条不完整或没有可考查的知识点，就少出几张甚至返回空数组 []，不要凑数。',
       '7. 只输出 JSON 数组，不要 Markdown 代码块，不要额外解释。',
       '',
       '输出格式：',
@@ -489,6 +526,7 @@
     splitSentences,
     generateLocalCards,
     parseAiCardsResponse,
+    validateAiCards,
     buildAiCardPrompt,
     exportAnkiCsv,
     formatQaText

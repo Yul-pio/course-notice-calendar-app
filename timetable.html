@@ -4,28 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <meta name="description" content="课历课表截图导入：在浏览器本地识别课程、周次、节次和教室，先整理成一张可编辑课表，人工核对后导出日历。图片不上传、不保存。">
+  <meta name="description" content="课历课表导入：用本地 OCR 识别课表截图，或直接导入 CSV / XLSX / HTML 课表，先整理成可编辑课表，核对后导出到手机日历。图片不上传、不保存。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="课历">
-  <meta property="og:title" content="课历｜课表截图转日历">
-  <meta property="og:description" content="上传教务课表截图，先自动整理成完整表格，再核对并导出到手机日历。图片只在本机识别。">
+  <meta property="og:title" content="课历｜课表导入与日历">
+  <meta property="og:description" content="上传教务课表截图，或直接导入 CSV / XLSX / HTML 表格，整理成可编辑课表，核对后导出到手机日历。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>课历｜课表截图转日历</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="timetable.css">
+  <title>课历｜课表导入与日历</title>
+  <link rel="stylesheet" href="styles.css?v=20261217-4">
+  <link rel="stylesheet" href="timetable.css?v=20261217-4">
 </head>
 <body class="timetable-page">
   <main class="shell timetable-page">
     <header class="topbar">
-      <a class="brand" href="index.html" aria-label="课历｜课程提醒日历"><span class="brand-mark">课</span><span class="brand-text"><strong>课历</strong><small>课程提醒日历</small></span></a>
+      <a class="brand" href="index.html" aria-label="课历｜大学生学习工具箱"><span class="brand-mark">课</span><span class="brand-text"><strong>课历</strong><small>大学生学习工具箱</small></span></a>
       <nav class="nav-links" aria-label="工具与教程">
         <a class="nav-link" href="index.html">截止清单</a>
-        <a class="nav-link is-current" href="timetable.html" aria-current="page">截图导课表</a>
-        <a class="nav-link" href="assignment.html">作业要求核对</a>
+        <a class="nav-link is-current" href="timetable.html" aria-current="page">课表导入</a>
+        <a class="nav-link" href="assignment.html">作业体检</a>
         <a class="nav-link" href="zhika/">知卡闪卡</a>
         <a class="nav-link" href="guide.html">使用教程</a>
       </nav>
-      <span class="privacy"><span class="privacy-dot"></span>图片仅在本机识别</span>
+      <span class="privacy"><span class="privacy-dot"></span>数据仅在本机处理</span>
     </header>
 
     <section class="intro" aria-labelledby="page-title">
@@ -41,9 +41,10 @@
     </section>
 
     <section class="workspace" aria-label="课表截图导入工具">
-      <div class="panel">
+      <div class="panel" id="import-section">
         <div class="panel-heading">
           <div><span class="step">01</span><h2>选择课表截图或表格</h2></div>
+          <button class="text-button demo-text-button" id="sample-timetable" type="button">试用示例课表 <span aria-hidden="true">→</span></button>
         </div>
         <label class="upload-box" for="timetable-image">
           <span class="upload-icon" aria-hidden="true">↑</span>
@@ -74,7 +75,7 @@
         <p class="hint timetable-hint">已自动整理成一张可编辑课表。先从上到下通读一遍，再修改标黄的课程名、周次或节次；手机上可左右滑动查看完整表格。</p>
         <details class="timetable-preview" id="timetable-preview" hidden open>
           <summary><span>周视图预览</span><small>先看整体分布，再核对下方表格</small></summary>
-          <div class="timetable-visual" id="timetable-visual"></div>
+          <div class="timetable-visual" id="timetable-visual" tabindex="0" role="region" aria-label="周视图课表，可横向滑动查看"></div>
         </details>
         <div class="course-list" id="course-list"></div>
         <div class="review-summary" id="review-summary" role="status" aria-live="polite"></div>
@@ -143,6 +144,6 @@
     </footer>
   </main>
   <script src="contact.js" defer></script>
-  <script type="module" src="timetable.js"></script>
+  <script type="module" src="timetable.js?v=20261217-4"></script>
 </body>
 </html>

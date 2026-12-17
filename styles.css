@@ -2,15 +2,15 @@
   color-scheme: light;
   --ink: #172033;
   --ink-soft: #39465a;
-  --muted: #6d788b;
-  --muted-light: #8b95a6;
+  --muted: #5f6c80;
+  --muted-light: #667388;
   --line: #e3e8f0;
   --paper: #ffffff;
   --bg: #f5f7fb;
-  --blue: #4265e8;
-  --blue-dark: #304fc7;
+  --blue: #3455d1;
+  --blue-dark: #2743b3;
   --blue-soft: #edf1ff;
-  --green: #23835f;
+  --green: #1b7453;
   --green-soft: #eaf7f1;
   --amber: #956520;
   --amber-soft: #fff6e5;
@@ -31,7 +31,17 @@ body {
 button, textarea, input, select { font: inherit; }
 button { cursor: pointer; }
 a { color: var(--blue); }
-:focus-visible { outline: 3px solid #4265e833; outline-offset: 2px; }
+:focus-visible { outline: 3px solid #4265e899; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 .shell { width: min(1000px, calc(100% - 36px)); margin: 0 auto; padding: 24px 0 42px; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -321,7 +331,7 @@ textarea::placeholder { color: #a4adba; }
   line-height: 1;
 }
 .remove-button:hover { color: #cf4654; background: #fff0f2; }
-.event-source { margin: 9px 0 0; color: #8390a2; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.event-source { margin: 9px 0 0; color: #5f6c80; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
 .event-date-note { color: #62718a; }
 .unmatched { margin-top: 14px; padding: 12px 14px; border: 1px solid #f0dfbe; border-radius: 11px; color: #7b5c28; background: #fff9ec; font-size: 12px; }
 .unmatched ul { margin: 7px 0 0; padding-left: 18px; color: #8a7652; line-height: 1.7; overflow-wrap: anywhere; }
@@ -460,7 +470,7 @@ textarea::placeholder { color: #a4adba; }
 
 /* Deadline overview and group announcement */
 .deadline-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
-.deadline-stat { --stat-accent: #8c9bb3; --stat-bg: #f7f9fc; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 56px; padding: 10px 12px; border: 1px solid #e3e8f1; border-left: 3px solid var(--stat-accent); border-radius: 11px; color: #69768a; background: var(--stat-bg); font-size: 11px; font-weight: 650; }
+.deadline-stat { --stat-accent: #8c9bb3; --stat-bg: #f7f9fc; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 56px; padding: 10px 12px; border: 1px solid #e3e8f1; border-left: 3px solid var(--stat-accent); border-radius: 11px; color: #526176; background: var(--stat-bg); font-size: 11px; font-weight: 650; }
 .deadline-stat strong { color: var(--stat-accent); font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
 .deadline-stat.is-overdue { --stat-accent: #c25562; --stat-bg: #fff5f6; border-color: #f0d4d9; }
 .deadline-stat.is-week { --stat-accent: #4265e8; --stat-bg: #f3f6ff; border-color: #dbe3ff; }
@@ -539,8 +549,8 @@ textarea::placeholder { color: #a4adba; }
 .notice-context-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 13px; padding: 11px 12px; border: 1px solid #e3e9f2; border-radius: 12px; background: #fbfcff; }
 .notice-context-field { display: grid; gap: 4px; color: #66758b; font-size: 11px; font-weight: 700; }
 .notice-context-field input { height: 36px; padding: 0 10px; border: 1px solid #dce3ef; border-radius: 9px; color: #26344a; background: #fff; font-size: 12px; }
-.notice-context-hint { margin-left: auto; padding-bottom: 6px; color: #8792a5; font-size: 11px; line-height: 1.55; }
-.event-row.is-confident .event-state { color: #23835f; background: #eaf7f1; }
+.notice-context-hint { margin-left: auto; padding-bottom: 6px; color: #5f6c80; font-size: 11px; line-height: 1.55; }
+.event-row.is-confident .event-state { color: var(--green); background: var(--green-soft); }
 .event-row.needs-review { border-color: #eed8a8; background: #fffcf5; }
 @media (max-width: 760px) {
   .notice-context-hint { width: 100%; margin-left: 0; padding-bottom: 0; }

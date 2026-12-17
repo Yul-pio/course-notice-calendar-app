@@ -1,15 +1,15 @@
 /* Category color tokens */
-.tone-blue { --tone: #4c6fe8; --tone-bg: #eef2ff; --tone-border: #d9e2ff; }
-.tone-amber { --tone: #a16a1f; --tone-bg: #fff6e5; --tone-border: #f2dfbd; }
-.tone-red { --tone: #b94b56; --tone-bg: #fff0f2; --tone-border: #f3cfd4; }
-.tone-rose { --tone: #b74d7a; --tone-bg: #fff0f6; --tone-border: #f4d2e0; }
+.tone-blue { --tone: #3b59cf; --tone-bg: #eef2ff; --tone-border: #d9e2ff; }
+.tone-amber { --tone: #8a5a16; --tone-bg: #fff6e5; --tone-border: #f2dfbd; }
+.tone-red { --tone: #a53f4c; --tone-bg: #fff0f2; --tone-border: #f3cfd4; }
+.tone-rose { --tone: #a44170; --tone-bg: #fff0f6; --tone-border: #f4d2e0; }
 .tone-violet { --tone: #7159c9; --tone-bg: #f3f0ff; --tone-border: #e1d9ff; }
-.tone-cyan { --tone: #217f99; --tone-bg: #ebf8fb; --tone-border: #ccebf1; }
+.tone-cyan { --tone: #176b80; --tone-bg: #ebf8fb; --tone-border: #ccebf1; }
 .tone-indigo { --tone: #4452b5; --tone-bg: #eef0ff; --tone-border: #d8dcff; }
-.tone-green { --tone: #23835f; --tone-bg: #eaf7f1; --tone-border: #cfeadd; }
-.tone-orange { --tone: #b46624; --tone-bg: #fff3e7; --tone-border: #f0d8bf; }
-.tone-teal { --tone: #207f79; --tone-bg: #e9f8f6; --tone-border: #c9eae6; }
-.tone-pink { --tone: #b24d8d; --tone-bg: #fff0fa; --tone-border: #f1d0e5; }
+.tone-green { --tone: #1b7453; --tone-bg: #eaf7f1; --tone-border: #cfeadd; }
+.tone-orange { --tone: #9a5517; --tone-bg: #fff3e7; --tone-border: #f0d8bf; }
+.tone-teal { --tone: #1b6f69; --tone-bg: #e9f8f6; --tone-border: #c9eae6; }
+.tone-pink { --tone: #9f3f7f; --tone-bg: #fff0fa; --tone-border: #f1d0e5; }
 .tone-slate { --tone: #5d6c82; --tone-bg: #f1f4f8; --tone-border: #dde4ed; }
 
 .checklist-panel[hidden], .document-results[hidden], .file-input { display: none; }
@@ -64,7 +64,7 @@
   overflow: hidden;
   border: 1px solid #e4e9f2;
   border-radius: 12px;
-  color: #69768a;
+  color: #526176;
   background: var(--summary-bg);
   font-size: 11px;
   font-weight: 650;
@@ -168,7 +168,7 @@
   margin: 0 0 14px 38px;
   padding: 9px 11px;
   border-radius: 9px;
-  color: #778398;
+  color: #5f6c80;
   background: #f7f9fc;
   font-size: 11px;
   line-height: 1.65;
@@ -255,7 +255,7 @@
   padding: 4px 7px;
   border: 0;
   border-radius: 7px;
-  color: #98a3b3;
+  color: #627085;
   background: transparent;
   font-size: 11px;
   transition: color .12s, background .12s;

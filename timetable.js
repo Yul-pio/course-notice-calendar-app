@@ -21,6 +21,7 @@ const reviewConfirmed = document.querySelector('#review-confirmed');
 const exportBlocker = document.querySelector('#export-blocker');
 const autoTimeNote = document.querySelector('#auto-time-note');
 const draftStatus = document.querySelector('#draft-status');
+const sampleTimetableButton = document.querySelector('#sample-timetable');
 const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 const draftStorageKey = 'keli-timetable-draft-v1';
 const ocrScript = 'vendor/tesseract/tesseract.min.js';
@@ -740,6 +741,35 @@ document.querySelector('#clear-draft').addEventListener('click', () => {
     autoTimeNote.textContent = '';
   }
   updateExportAvailability();
+});
+
+sampleTimetableButton.addEventListener('click', () => {
+  if (courses.length && !window.confirm('试用示例会替换当前课表草稿，继续吗？')) return;
+  clearError();
+  clearSelectedImage({ persist: false });
+  const now = new Date();
+  const mondayOffset = (now.getDay() + 6) % 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset);
+  const pad = (value) => String(value).padStart(2, '0');
+  termStartInput.value = `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}`;
+  periodTimesInput.value = [
+    '1=08:00-08:45', '2=08:55-09:40', '3=10:00-10:45', '4=10:55-11:40',
+    '5=14:00-14:45', '6=14:55-15:40', '7=16:00-16:45', '8=16:55-17:40'
+  ].join('\n');
+  courses = [
+    { name: '高等数学', day: 0, weeks: '1-16', sectionStart: 1, sectionEnd: 2, room: '教A101' },
+    { name: '数据结构', day: 0, weeks: '1-16', sectionStart: 3, sectionEnd: 4, room: '计算机楼301' },
+    { name: '大学英语', day: 1, weeks: '1-16', sectionStart: 3, sectionEnd: 4, room: '外语楼203' },
+    { name: '大学物理', day: 3, weeks: '1-8', sectionStart: 7, sectionEnd: 8, room: '实验楼205' },
+    { name: '程序设计实验', day: 4, weeks: '2-16', sectionStart: 5, sectionEnd: 6, room: '实验楼402' },
+    { name: '体育', day: 2, weeks: '1-16', sectionStart: 5, sectionEnd: 6, room: '田径场' }
+  ].map((course) => ({ ...course, id: createCourseId(), provisional: false }));
+  reviewConfirmed.checked = false;
+  ocrText.textContent = '示例课表（非真实课表，仅用于体验核对流程）：6 条课程，已填入本周周一和参考作息。';
+  if (autoTimeNote) { autoTimeNote.hidden = true; autoTimeNote.textContent = ''; }
+  renderCourses();
+  statusLabel.textContent = '已填入 6 条示例课程，向下查看表格与周视图；导出前请勾选已核对确认';
+  coursePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 function escapeIcs(value) {

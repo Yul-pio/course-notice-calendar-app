@@ -1,5 +1,5 @@
 import { extractDocument } from './file-extractor.js';
-import { parseWordListFile, parseWordListText } from './wordlist.mjs?v=20261217-2';
+import { parseWordListFile, parseWordListText, looksLikeEnglishVocabulary } from './wordlist.mjs?v=20261217-4';
 import { cardsForMode, gradeCard, normalizeSchedule, modeCounts, dateKey, addDays } from './review-scheduler.mjs';
 import { buildAnkiPackageZip } from './anki-export.mjs';
 import { loadCurrentDeck, saveCurrentDeck, clearCurrentDeck, createBackup, parseBackup } from './storage.mjs';
@@ -109,6 +109,7 @@ const elements = {
   importPreviewConfirm: document.querySelector('#import-preview-confirm'),
   importPreviewCancel: document.querySelector('#import-preview-cancel'),
   importPreviewCancelX: document.querySelector('#import-preview-cancel-x'),
+  importPreviewCopy: document.querySelector('#import-preview-copy'),
   toast: document.querySelector('#toast')
 };
 
@@ -324,9 +325,14 @@ function generateLocalCards(options) {
     elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return true;
   }
+  if (looksLikeEnglishVocabulary(text)) {
+    setError('这份资料看起来是英语词表，但没有稳定识别出完整词条。请检查每个词条是否包含“单词 + [音标] + 词性 + 中文释义”；可以改按每行一个词条粘贴，或使用下方 AI 精制整理。');
+    elements.sourceText.focus();
+    return false;
+  }
   const cards = ZhikaCards.generateLocalCards(text, { maxCards: requested });
   if (!cards.length) {
-    setError('这段资料里暂时没有拆出合适句子。可以补充完整的陈述句，或展开下方“AI 增强”生成。');
+    setError('这段资料里没有找到足够明确的句式，本地规则为避免出错没有硬拆。可以补充完整的陈述句，或展开下方“AI 精制”生成。');
     elements.aiPanel.open = true;
     elements.aiPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return false;
@@ -335,7 +341,7 @@ function generateLocalCards(options) {
   const extraHint = cards.length < Math.min(requested, 6)
     ? ' 当前资料较短，所以先出这么多。'
     : '';
-  replaceCards(cards, `已用本地规则生成 ${cards.length} 张卡片。先逐条校对；需要更自然的问法，可用下方 AI 增强。${extraHint}`);
+  replaceCards(cards, `已按明确句式生成 ${cards.length} 张草稿，只覆盖能从原文直接确定的知识点。请先逐条核对；需要补全更多内容或更自然的问法，可使用下方 AI 精制。${extraHint}`);
   elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return true;
 }
@@ -762,9 +768,18 @@ async function handleFiles(fileList) {
         previewBlocks.push(`[词表] ${file.name}\n列映射：${formatColumnMap(parsed.columns)}\n${previewLines.join('\n')}`);
       } else {
         const result = await extractDocument(file);
+        const encoding = result.encoding || (result.kind === 'PDF' ? 'PDF 文本层' : '已提取文字');
+        const vocabulary = parseWordListText(result.text, `文本词表 · ${file.name}`);
+        if (vocabulary.cards.length && vocabulary.coverage >= 0.65) {
+          wordFiles += 1;
+          wordCards.push(...vocabulary.cards);
+          metaParts.push(`${file.name}：${result.kind}，${encoding}，识别为英语词表，共 ${vocabulary.cards.length} 条 → 单词卡`);
+          const previewLines = vocabulary.preview.map((row) => `${row.word} | ${row.meaning}${row.phonetic ? ' | ' + row.phonetic : ''}`);
+          previewBlocks.push(`[词表] ${file.name}\n识别方式：英语词条（单词 / 音标 / 词性 / 释义）\n${previewLines.join('\n')}`);
+          continue;
+        }
         textFiles += 1;
         textParts.push(result.text);
-        const encoding = result.encoding || (result.kind === 'PDF' ? 'PDF 文本层' : '已提取文字');
         metaParts.push(`${file.name}：${result.kind}${result.pageCount ? '，' + result.pageCount + ' 页' : ''}，${encoding}，约 ${compactLength(result.text).toLocaleString('zh-CN')} 字`);
         const preview = result.text.slice(0, 1800) + (result.text.length > 1800 ? '\n…' : '');
         previewBlocks.push(`[文本] ${file.name}\n${preview}`);
@@ -1071,17 +1086,27 @@ function importAiJson() {
     elements.aiJsonInput.focus();
     return;
   }
-  const cards = ZhikaCards.parseAiCardsResponse(raw, Number(elements.maxCards.value) || 48);
-  if (!cards.length) {
+  const rawCards = ZhikaCards.parseAiCardsResponse(raw, Number(elements.maxCards.value) || 48);
+  if (!rawCards.length) {
     setAiStatus(elements.manualAiStatus, '没有解析到有效卡片。请确认 AI 返回的是包含 question 和 answer 的 JSON 数组。', true);
     return;
   }
+  const verification = ZhikaCards.validateAiCards(rawCards, elements.sourceText.value.trim());
+  const cards = verification.cards;
+  if (!cards.length) {
+    const reasons = [...new Set(verification.rejected.map((item) => item.reason))].slice(0, 2).join('、');
+    setAiStatus(elements.manualAiStatus, `AI 返回了 ${rawCards.length} 张卡，但原文核对都没有通过${reasons ? '（' + reasons + '）' : ''}。请让 AI 只摘录原文原句、不要改写出处后重试。`, true);
+    return;
+  }
   if (!confirmReplaceForAi('导入 AI 结果')) return;
-  replaceCards(cards, `已导入 ${cards.length} 张 AI 增强卡片。AI 也可能出错，数字、否定词和专有名词请逐条核对。`);
+  const intercepted = verification.rejected.length
+    ? `另有 ${verification.rejected.length} 张因答案或出处无法在原文中核对、或填空格式不合规，已自动拦截。`
+    : '';
+  replaceCards(cards, `已导入 ${cards.length} 张通过原文核对规则的 AI 草稿。${intercepted}机器核对不能代替理解，数字、否定词和专有名词仍请逐条确认。`);
   elements.aiPanel.open = false;
-  setAiStatus(elements.manualAiStatus, `已导入 ${cards.length} 张卡片。`, false);
+  setAiStatus(elements.manualAiStatus, `已导入 ${cards.length} 张通过原文核对的卡片。`, false);
   elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  showToast(`已导入 ${cards.length} 张 AI 卡片`);
+  showToast(`已通过原文核对并导入 ${cards.length} 张卡片`);
 }
 
 function chatCompletionsUrl(base) {
@@ -1172,23 +1197,32 @@ async function generateWithApi() {
       throw new Error(`接口返回 ${response.status}：${extractApiMessage(data, response.statusText || '请求失败')}`);
     }
     const content = responseContent(data);
-    const cards = ZhikaCards.parseAiCardsResponse(content, Number(elements.maxCards.value) || 48);
-    if (!cards.length) {
+    const rawCards = ZhikaCards.parseAiCardsResponse(content, Number(elements.maxCards.value) || 48);
+    if (!rawCards.length) {
       throw new Error('AI 有返回内容，但没有解析到有效卡片。请检查模型是否按 JSON 数组输出，或改用左侧手动粘贴方式。');
     }
+    const verification = ZhikaCards.validateAiCards(rawCards, text);
+    const cards = verification.cards;
+    if (!cards.length) {
+      const reasons = [...new Set(verification.rejected.map((item) => item.reason))].slice(0, 2).join('、');
+      throw new Error(`AI 返回了 ${rawCards.length} 张卡，但原文核对都没有通过${reasons ? '（' + reasons + '）' : ''}。请换用更严格的模型重试，或改用左侧复制提示词方式。`);
+    }
     if (!confirmReplaceForAi('使用 API 结果')) {
-      setAiStatus(elements.apiAiStatus, `AI 已生成 ${cards.length} 张卡片，但你没有替换当前内容。`, false);
+      setAiStatus(elements.apiAiStatus, `AI 已生成并通过原文核对 ${cards.length} 张卡片，但你没有替换当前内容。`, false);
       return;
     }
-    replaceCards(cards, `已用 AI 生成 ${cards.length} 张卡片。AI 也可能出错，数字、否定词和专有名词请逐条核对。`);
+    const intercepted = verification.rejected.length
+      ? `另有 ${verification.rejected.length} 张因答案或出处无法在原文中核对、或填空格式不合规，已自动拦截。`
+      : '';
+    replaceCards(cards, `已用 AI 生成 ${cards.length} 张通过原文核对规则的草稿。${intercepted}机器核对不能代替理解，数字、否定词和专有名词仍请逐条确认。`);
     elements.aiPanel.open = false;
-    setAiStatus(elements.apiAiStatus, `已生成并导入 ${cards.length} 张卡片。`, false);
+    setAiStatus(elements.apiAiStatus, `已生成并通过原文核对，导入 ${cards.length} 张卡片。`, false);
     elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    showToast(`已导入 ${cards.length} 张 AI 卡片`);
+    showToast(`已通过原文核对并导入 ${cards.length} 张卡片`);
   } catch (error) {
     const message = error.name === 'AbortError'
       ? '请求超过 75 秒还没有返回，已停止等待。可以稍后重试，或改用左侧复制提示词。'
-      : /^接口返回|^AI 有返回|^AI 已生成/.test(error.message)
+      : /^接口返回|^AI 有返回|^AI 已生成|^AI 返回了/.test(error.message)
         ? error.message
         : '无法连接这个 API：请检查地址、Key、余额，或服务商是否允许浏览器跨域。此时可改用左侧“复制提示词”。';
     setAiStatus(elements.apiAiStatus, message, true);
@@ -1274,6 +1308,16 @@ elements.backupFile.addEventListener('change', (event) => handleBackupFile(event
 elements.importPreviewConfirm.addEventListener('click', confirmImportPreview);
 elements.importPreviewCancel.addEventListener('click', closeImportPreview);
 elements.importPreviewCancelX.addEventListener('click', closeImportPreview);
+elements.importPreviewCopy.addEventListener('click', async () => {
+  const pending = state.pendingImport;
+  if (!pending) return;
+  try {
+    await copyText(pending.previewText || pending.text || '');
+    showToast('预览原文已复制，可用于反馈识别问题');
+  } catch {
+    showToast('浏览器没有允许复制，请手动选中预览文字');
+  }
+});
 elements.importPreviewOverlay.addEventListener('click', (event) => {
   if (event.target === elements.importPreviewOverlay) closeImportPreview();
 });

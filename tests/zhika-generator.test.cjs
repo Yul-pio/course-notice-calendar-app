@@ -165,3 +165,33 @@ test('缺失分句标点的粘连长段不会生成超长填空题', () => {
   const cards = zhika.generateLocalCards(runOn, { maxCards: 30 });
   assert.ok(cards.every((card) => card.type !== 'cloze'));
 });
+
+test('“最本质的特征是”保留完整主语，不再切成“最本质有什么特点”', () => {
+  const cards = zhika.generateLocalCards('中国特色社会主义最本质的特征是中国共产党领导。', { maxCards: 10 });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].type, 'definition');
+  assert.equal(cards[0].question, '“中国特色社会主义最本质的特征”是什么？');
+  assert.equal(cards[0].answer, '中国共产党领导');
+});
+
+test('AI 卡片必须通过原文出处、答案和填空还原校验', () => {
+  const source = '间隔练习有助于提高长期记忆保持率。细胞膜具有选择透过性。';
+  const cards = [
+    { type: 'qa', question: '间隔练习有什么作用？', answer: '提高长期记忆保持率', source: '间隔练习有助于提高长期记忆保持率。' },
+    { type: 'cloze', question: '细胞膜具有____。', answer: '选择透过性', source: '细胞膜具有选择透过性。' },
+    { type: 'qa', question: '光合作用的产物是什么？', answer: '氧气', source: '光合作用产生氧气。' },
+    { type: 'qa', question: '细胞膜的功能是什么？', answer: '控制物质进出', source: '细胞膜具有选择透过性。' },
+    { type: 'cloze', question: '细胞膜具有____性。', answer: '选择透', source: '细胞膜具有选择透过性。' },
+    { type: 'cloze', question: '____具有____。', answer: '细胞膜', source: '细胞膜具有选择透过性。' }
+  ];
+  const result = zhika.validateAiCards(cards, source);
+  assert.equal(result.cards.length, 2);
+  assert.deepEqual(result.cards.map((card) => card.type), ['qa', 'cloze']);
+  assert.equal(result.rejected.length, 4);
+  assert.deepEqual(result.rejected.map((card) => card.reason), [
+    '原文依据未在资料中找到',
+    '答案未在原文中找到',
+    '答案填回后与原文不一致',
+    '填空题必须且只能有一个空格'
+  ]);
+});

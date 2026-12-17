@@ -48,7 +48,7 @@ function normalizeVocabText(value) {
 
 export function parseWordListText(text, sourceLabel = '原文词表') {
   const normalized = normalizeVocabText(text);
-  const empty = { cards: [], columns: null, headerFound: false, preview: [], totalRows: 0, matchedEntries: 0 };
+  const empty = { cards: [], columns: null, headerFound: false, preview: [], totalRows: 0, matchedEntries: 0, coverage: 0 };
   if (!normalized) return empty;
 
   const cards = [];
@@ -84,8 +84,17 @@ export function parseWordListText(text, sourceLabel = '原文词表') {
 
   const totalChars = Math.max(1, normalized.replace(/\s/g, '').length);
   const coverage = matchedChars / totalChars;
-  if (cards.length < 2 || coverage < 0.45) return { ...empty, matchedEntries: cards.length };
-  return { cards, columns: { word: 0, meaning: 1, phonetic: 2, example: null }, headerFound: false, preview, totalRows: cards.length, matchedEntries: cards.length };
+  if (cards.length < 2 || coverage < 0.45) return { ...empty, matchedEntries: cards.length, coverage };
+  return { cards, columns: { word: 0, meaning: 1, phonetic: 2, example: null }, headerFound: false, preview, totalRows: cards.length, matchedEntries: cards.length, coverage };
+}
+
+export function looksLikeEnglishVocabulary(text) {
+  const normalized = normalizeVocabText(text);
+  if (normalized.length < 12) return false;
+  const phoneticCount = (normalized.match(/\[[^\]\n]{1,60}\]|\/[^\/\n]{1,60}\//g) || []).length;
+  const partOfSpeech = new RegExp(ENGLISH_PART_OF_SPEECH, 'g');
+  const partOfSpeechCount = (normalized.match(partOfSpeech) || []).length;
+  return phoneticCount >= 2 && partOfSpeechCount >= 2;
 }
 
 function trimRows(rows) {

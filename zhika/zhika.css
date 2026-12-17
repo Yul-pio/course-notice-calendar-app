@@ -1,7 +1,7 @@
 :root {
-  --zhika-blue: #4265e8;
+  --zhika-blue: #3455d1;
   --zhika-ink: #172033;
-  --zhika-mint: #23835f;
+  --zhika-mint: #1b7453;
   --zhika-violet: #6f5ae8;
 }
 
@@ -137,6 +137,27 @@
 .zhika-input-panel { padding-bottom: 21px; }
 .heading-actions { gap: 4px !important; }
 .heading-actions .text-button { padding: 6px 8px; }
+.recognition-tip {
+  margin: 0 0 11px;
+  padding: 9px 11px;
+  border: 1px solid #dce6f8;
+  border-radius: 10px;
+  color: #5a6880;
+  background: #f7faff;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.recognition-tip strong { color: #304b9f; }
+.recognition-tip code {
+  padding: 1px 5px;
+  border: 1px solid #dce5f5;
+  border-radius: 5px;
+  color: #314c9b;
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
 
 .drop-zone {
   display: flex;
@@ -183,10 +204,10 @@
   line-height: 1.6;
 }
 .file-status.is-error { color: #9d3e4a; background: #fff1f3; }
-.source-divider { display: flex; align-items: center; gap: 11px; margin: 16px 0 11px; color: #8792a5; font-size: 10px; font-weight: 700; letter-spacing: .3px; }
+.source-divider { display: flex; align-items: center; gap: 11px; margin: 16px 0 11px; color: #627085; font-size: 10px; font-weight: 700; letter-spacing: .3px; }
 .source-divider::before, .source-divider::after { content: ''; height: 1px; flex: 1; background: #e9edf4; }
 .zhika-input-panel textarea#source-text { min-height: 185px; }
-.source-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-top: 8px; color: #8490a3; font-size: 11px; }
+.source-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-top: 8px; color: #5f6c80; font-size: 11px; }
 .source-meta > span:first-child { flex: 0 0 auto; padding-top: 2px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .source-meta .local-note { justify-content: flex-end; text-align: right; line-height: 1.55; }
 .zhika-input-footer { margin-top: 14px; }
@@ -227,7 +248,7 @@
   border: 1px solid #e1e7f0;
   border-left: 3px solid var(--stat-color);
   border-radius: 11px;
-  color: #69768a;
+  color: #526176;
   background: var(--stat-bg);
   font-size: 11px;
   font-weight: 650;
@@ -236,7 +257,7 @@
 .zhika-stat.is-total { --stat-color: #4265e8; --stat-bg: #f3f6ff; border-color: #dbe3ff; }
 .zhika-stat.is-qa { --stat-color: #4d60c8; --stat-bg: #f7f8ff; border-color: #e0e5fb; }
 .zhika-stat.is-cloze { --stat-color: #986524; --stat-bg: #fff8eb; border-color: #f1e2c8; }
-.zhika-stat.is-known { --stat-color: #23835f; --stat-bg: #f1faf6; border-color: #d4ebdf; }
+.zhika-stat.is-known { --stat-color: #1b7453; --stat-bg: #f1faf6; border-color: #d4ebdf; }
 
 .result-toolbar {
   display: flex;
@@ -259,7 +280,7 @@
   padding: 0 10px;
   border: 0;
   border-radius: 8px;
-  color: #68768c;
+  color: #526176;
   background: transparent;
   font-size: 11px;
   font-weight: 750;
@@ -290,7 +311,7 @@
 .flashcard.is-known { border-color: #cfe8da; border-top-color: #36a87b; background: #fcfffd; }
 .flashcard-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
 .flashcard-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.card-index { color: #8e99ab; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.card-index { color: #627085; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .type-badge { padding: 4px 8px; border-radius: 999px; color: #3e58bf; background: #edf1ff; font-size: 10px; font-weight: 800; }
 .is-cloze .type-badge { color: #93601f; background: #fff4e2; }
 .card-actions { display: flex; align-items: center; gap: 4px; }
@@ -306,10 +327,10 @@
 }
 .card-known-button:hover { border-color: #add8c4; color: #237656; background: #f4fbf7; }
 .is-known .card-known-button { border-color: #b9dfcd; color: #1f7758; background: #eaf7f1; }
-.card-delete { min-height: 28px; padding: 0 7px; border: 0; border-radius: 8px; color: #929cae; background: transparent; font-size: 10px; font-weight: 700; }
+.card-delete { min-height: 28px; padding: 0 7px; border: 0; border-radius: 8px; color: #627085; background: transparent; font-size: 10px; font-weight: 700; }
 .card-delete:hover { color: #b24755; background: #fff1f3; }
 .card-field { display: grid; gap: 5px; min-width: 0; }
-.card-field > span { color: #7e8a9e; font-size: 10px; font-weight: 750; letter-spacing: .2px; }
+.card-field > span { color: #5f6c80; font-size: 10px; font-weight: 750; letter-spacing: .2px; }
 .flashcard textarea {
   width: 100%;
   min-height: 58px;
@@ -335,10 +356,10 @@
 }
 .flashcard textarea:focus { background: #fff; }
 .card-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 9px; margin-top: 9px; }
-.card-type-field { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; color: #8390a3; font-size: 10px; font-weight: 700; }
+.card-type-field { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; color: #5f6c80; font-size: 10px; font-weight: 700; }
 .card-type-field select { min-height: 30px; padding: 0 22px 0 8px; font-size: 10px; }
-.card-source { margin: 0; flex: 1; min-width: 0; color: #919bad; font-size: 9px; line-height: 1.45; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-source span { color: #7e8ca2; font-weight: 750; }
+.card-source { margin: 0; flex: 1; min-width: 0; color: #627085; font-size: 9px; line-height: 1.45; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-source span { color: #5f6c80; font-weight: 750; }
 .empty-cards { padding: 30px 18px; border: 1px dashed #d6dfef; border-radius: 13px; text-align: center; color: var(--muted); }
 .empty-cards strong { display: block; color: var(--ink-soft); font-size: 14px; }
 .empty-cards p { margin: 5px 0 13px; font-size: 12px; }
@@ -557,13 +578,13 @@
   .study-complete-actions .primary-button, .study-complete-actions .secondary-button { width: 100%; }
 }
 /* Functional additions: persistence, previews, review controls */
-.backup-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; color: #7e8a9e; font-size: 11px; }
+.backup-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; color: #5f6c80; font-size: 11px; }
 .backup-tools > span { margin-right: auto; }
 .backup-tools .text-button { padding: 4px 7px; border-radius: 7px; background: #f4f7fc; font-size: 11px; }
 .study-scope select { height: 32px; margin-left: 5px; padding: 0 24px 0 9px; border: 1px solid #d9e2f0; border-radius: 8px; color: #485872; background: #fff; font-size: 11px; font-weight: 650; }
 .card-extra-fields { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 8px; margin-top: 8px; }
 .card-extra-field { display: grid; gap: 4px; min-width: 0; }
-.card-extra-field > span { color: #7e8a9e; font-size: 10px; font-weight: 750; }
+.card-extra-field > span { color: #5f6c80; font-size: 10px; font-weight: 750; }
 .card-extra-field input { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #e0e6ef; border-radius: 9px; color: #26334a; background: #fbfcff; font-size: 12px; }
 .card-extra-field input:focus { border-color: #9aabf4; background: #fff; outline: none; box-shadow: 0 0 0 3px #4265e815; }
 .card-extra-field textarea { min-height: 40px; padding: 8px 10px; border-radius: 9px; font-size: 12px; font-weight: 500; }
@@ -578,6 +599,7 @@
 .import-preview-meta { margin: 9px 0 12px; color: #66758b; font-size: 12px; line-height: 1.65; }
 .import-preview-text { flex: 1; min-height: 180px; max-height: 48vh; margin: 0; padding: 14px 15px; overflow: auto; border: 1px solid #dfe6f0; border-radius: 12px; color: #34425b; background: #f8fafd; font: 12px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .import-preview-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }
+.import-preview-copy { margin-right: auto; align-self: center; }
 @media (max-width: 760px) {
   .filter-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .backup-tools > span { width: 100%; }
