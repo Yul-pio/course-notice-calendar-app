@@ -1,5 +1,5 @@
 import { extractDocument } from './file-extractor.js';
-import { parseWordListFile } from './wordlist.mjs';
+import { parseWordListFile, parseWordListText } from './wordlist.mjs?v=20261217-2';
 import { cardsForMode, gradeCard, normalizeSchedule, modeCounts, dateKey, addDays } from './review-scheduler.mjs';
 import { buildAnkiPackageZip } from './anki-export.mjs';
 import { loadCurrentDeck, saveCurrentDeck, clearCurrentDeck, createBackup, parseBackup } from './storage.mjs';
@@ -314,6 +314,16 @@ function generateLocalCards(options) {
 
   setError('');
   const requested = Number(elements.maxCards.value) || 24;
+  const vocabulary = parseWordListText(text, '原文词表');
+  if (vocabulary.cards.length) {
+    const cards = vocabulary.cards.slice(0, requested);
+    const truncated = vocabulary.cards.length > cards.length
+      ? `资料共识别出 ${vocabulary.cards.length} 个词条，先保留前 ${cards.length} 张；可提高卡片数量上限后重新生成。`
+      : '';
+    replaceCards(cards, `已识别为英语词表，并按原文生成了 ${cards.length} 张单词卡。请重点核对单词、音标和释义。${truncated}`);
+    elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
   const cards = ZhikaCards.generateLocalCards(text, { maxCards: requested });
   if (!cards.length) {
     setError('这段资料里暂时没有拆出合适句子。可以补充完整的陈述句，或展开下方“AI 增强”生成。');

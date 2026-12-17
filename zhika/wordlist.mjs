@@ -24,6 +24,70 @@ function normalizeCell(value) {
   return String(value == null ? '' : value).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const DECORATIVE_BOUNDARY = /[\u25a0-\u25ff\u2600-\u27bf\u2b00-\u2bff\ue000-\uf8ff\ufffd\ufe0f\u20e3\p{Extended_Pictographic}]/gu;
+const ENGLISH_PART_OF_SPEECH = String.raw`(?:interj|abbr|adj|adv|prep|conj|pron|modal|aux|art|int|num|pl|vt|vi|n|v|a|ad)\.`;
+const VOCAB_ENTRY_PATTERN = new RegExp(
+  String.raw`(?:(\d{1,3})\s*[.、)．]\s*)?` +
+    String.raw`([A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*){0,4})\s*` +
+    String.raw`(?:(\[[^\]\n]{1,60}\]|\/[^\/\n]{1,60}\/))?\s*` +
+    String.raw`(${ENGLISH_PART_OF_SPEECH}(?:\s*(?:&|\/|,|，|and)?\s*${ENGLISH_PART_OF_SPEECH})*)\s*` +
+    String.raw`([\u3400-\u9fff][\u3400-\u9fff\u3000-\u303f\uff00-\uffef·—…（）()“”‘’"、,，；;：:!?！？ ]*)`,
+  'gu'
+);
+
+function normalizeVocabText(value) {
+  return String(value == null ? '' : value)
+    .replace(/\r\n?/g, '\n')
+    .replace(DECORATIVE_BOUNDARY, '\n')
+    .replace(/[\u00a0\u3000]/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function parseWordListText(text, sourceLabel = '原文词表') {
+  const normalized = normalizeVocabText(text);
+  const empty = { cards: [], columns: null, headerFound: false, preview: [], totalRows: 0, matchedEntries: 0 };
+  if (!normalized) return empty;
+
+  const cards = [];
+  const preview = [];
+  const seen = new Set();
+  let matchedChars = 0;
+  for (const match of normalized.matchAll(VOCAB_ENTRY_PATTERN)) {
+    const word = normalizeCell(match[2]);
+    const phonetic = normalizeCell(match[3] || '');
+    const partOfSpeech = normalizeCell(match[4] || '');
+    const definition = normalizeCell(match[5] || '');
+    if (!word || !definition) continue;
+    matchedChars += match[0].replace(/\s/g, '').length;
+    const meaning = `${partOfSpeech} ${definition}`.trim();
+    const signature = `${word.toLowerCase()}|${meaning}`;
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    const card = {
+      id: `vocab-text-${cards.length + 1}-${stableHash(`${word}|${meaning}`)}`,
+      type: 'vocab',
+      question: word,
+      answer: meaning,
+      word,
+      meaning,
+      phonetic,
+      example: '',
+      source: sourceLabel,
+      known: false
+    };
+    cards.push(card);
+    if (preview.length < 6) preview.push({ word, meaning, phonetic, example: '' });
+  }
+
+  const totalChars = Math.max(1, normalized.replace(/\s/g, '').length);
+  const coverage = matchedChars / totalChars;
+  if (cards.length < 2 || coverage < 0.45) return { ...empty, matchedEntries: cards.length };
+  return { cards, columns: { word: 0, meaning: 1, phonetic: 2, example: null }, headerFound: false, preview, totalRows: cards.length, matchedEntries: cards.length };
+}
+
 function trimRows(rows) {
   return rows
     .map((row) => row.map(normalizeCell))
