@@ -1,4 +1,5 @@
 import * as pdfjsLib from '../vendor/pdfjs/pdf.mjs';
+import { decodeTextBytes } from './encoding.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.mjs', import.meta.url).href;
 
@@ -65,7 +66,7 @@ async function extractPdf(file) {
     if (!text) {
       throw new Error('这份 PDF 没有提取到可选文字，可能是扫描图片；请先转成可复制文字的 PDF，或直接粘贴笔记。');
     }
-    return { text, kind: 'PDF', pageCount };
+    return { text, kind: 'PDF', encoding: 'PDF 文本层', pageCount };
   } finally {
     await loadingTask.destroy().catch(() => {});
   }
@@ -175,18 +176,25 @@ async function extractDocx(file) {
 
   const text = tidyExtractedText(parts.join(''));
   if (!text) throw new Error('DOCX 中没有可读取的正文。');
-  return { text, kind: 'Word', pageCount: null };
+  return { text, kind: 'Word', encoding: 'DOCX XML', pageCount: null };
 }
 
 async function extractPlainText(file) {
-  const raw = await file.text();
-  const text = tidyExtractedText(raw);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const decoded = decodeTextBytes(bytes);
+  const text = tidyExtractedText(decoded.text);
   if (!text) throw new Error('这个文件里没有可读取的文字。');
   const replacementCount = (text.match(/\ufffd/g) || []).length;
-  if (replacementCount > Math.max(3, text.length * 0.02)) {
-    throw new Error('文本编码可能不是 UTF-8，识别出来会乱码。请在记事本里另存为 UTF-8，或直接复制粘贴文字。');
+  if (replacementCount > Math.max(3, text.length * 0.03)) {
+    throw new Error('这个文本文件的编码无法可靠识别。请另存为 UTF-8 或 GB18030 后再试，也可以直接粘贴文字。');
   }
-  return { text, kind: extensionOf(file.name) === 'markdown' || extensionOf(file.name) === 'md' ? 'Markdown' : '文本', pageCount: null };
+  return {
+    text,
+    kind: extensionOf(file.name) === 'markdown' || extensionOf(file.name) === 'md' ? 'Markdown' : '文本',
+    encoding: decoded.encoding,
+    confidence: decoded.confidence,
+    pageCount: null
+  };
 }
 
 export async function extractDocument(file) {

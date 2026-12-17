@@ -23,7 +23,7 @@ test('本地规则能拆出定义、枚举、作用和填空卡', () => {
   const cards = zhika.generateLocalCards(notes, { maxCards: 12 });
 
   assert.equal(cards.length, 4);
-  assert.equal(cards[0].type, 'qa');
+  assert.equal(cards[0].type, 'definition');
   assert.equal(cards[0].question, '“认知负荷”是什么？');
   assert.equal(cards[0].answer, '学习者在完成任务时占用的有限心理资源');
   assert.equal(cards[1].question, '“有效学习方法”包括哪些内容？');
@@ -103,4 +103,18 @@ test('formatQaText 输出可复制的编号问答清单', () => {
   assert.match(output, /知卡复习清单（共 2 张）/);
   assert.match(output, /1\. 【问答】 什么是间隔练习？/);
   assert.match(output, /答：长期记忆/);
+});
+test('AI 返回和类型归一化支持单词卡与定义卡', () => {
+  const raw = JSON.stringify([
+    { type: 'definition', question: '认知负荷是什么？', answer: '有限心理资源' },
+    { type: 'vocab', question: 'focus', answer: '专注', phonetic: '/ˈfəʊkəs/', example: 'Focus on study.' }
+  ]);
+  const cards = zhika.parseAiCardsResponse(raw, 10);
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].type, 'definition');
+  assert.equal(cards[1].type, 'vocab');
+  assert.equal(cards[1].phonetic, '/ˈfəʊkəs/');
+  assert.equal(cards[1].example, 'Focus on study.');
+  assert.equal(zhika.normalizeCardType('单词'), 'vocab');
+  assert.equal(zhika.normalizeCardType('填空'), 'cloze');
 });

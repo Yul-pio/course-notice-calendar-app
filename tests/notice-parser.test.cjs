@@ -95,3 +95,59 @@ test('supports disabling reminders and normalizes choices', () => {
   assert.doesNotMatch(calendar, /BEGIN:VALARM/);
   assert.deepEqual(normalizeReminders('1d,1d,bad,30m'), ['1d', '30m']);
 });
+test('ignores publish date and keeps the real deadline title', () => {
+  const noticeDate = new Date(2026, 5, 9, 10, 0, 0);
+  const result = parseNotice('各位同学，6月10日发布通知，6月18日23:59前提交实验报告，请相互转告。', noticeDate, { noticeDate });
+  assert.equal(result.parsed.length, 1);
+  assert.equal(result.parsed[0].date, '2026-06-18');
+  assert.equal(result.parsed[0].time, '23:59');
+  assert.equal(result.parsed[0].title, '实验报告');
+  assert.equal(result.parsed[0].dateRole, 'deadline');
+  assert.equal(result.parsed[0].needsReview, false);
+  assert.equal(result.ignored.length, 1);
+  assert.equal(result.ignored[0].role, 'publish');
+});
+
+test('uses semester start to resolve academic weeks', () => {
+  const noticeDate = new Date(2026, 11, 16, 10, 0, 0);
+  const semesterStart = new Date(2026, 8, 7, 0, 0, 0);
+  const result = parseNotice('第16周周五前提交课程论文，下周一上午9点答辩。', noticeDate, { noticeDate, semesterStart });
+  assert.equal(result.parsed.length, 2);
+  assert.equal(result.parsed[0].date, '2026-12-25');
+  assert.equal(result.parsed[0].time, '');
+  assert.equal(result.parsed[0].dateRole, 'deadline');
+  assert.equal(result.parsed[1].date, '2026-12-21');
+  assert.equal(result.parsed[1].time, '09:00');
+  assert.equal(result.parsed[1].dateRole, 'defense');
+});
+
+test('marks academic week as needing review when semester start is missing', () => {
+  const result = parseNotice('第16周周五前提交课程论文。', new Date(2026, 11, 16), { noticeDate: new Date(2026, 11, 16) });
+  assert.equal(result.parsed.length, 1);
+  assert.equal(result.parsed[0].date, '');
+  assert.equal(result.parsed[0].needsReview, true);
+  assert.match(result.parsed[0].dateLabel, /第 1 周周一/);
+});
+
+test('evening midnight rolls to next day 00:00', () => {
+  const result = parseNotice('请于12月24日（下周四）晚上12点前完成学习通测验。', new Date(2026, 11, 16), { noticeDate: new Date(2026, 11, 16) });
+  assert.equal(result.parsed.length, 1);
+  assert.equal(result.parsed[0].date, '2026-12-25');
+  assert.equal(result.parsed[0].time, '00:00');
+  assert.equal(result.parsed[0].title, '学习通测验');
+});
+
+test('expands a contiguous date range into per-day events', () => {
+  const result = parseNotice('6月18日—6月20日每天下午2点至4点进行课程设计答辩。', new Date(2026, 5, 16), { noticeDate: new Date(2026, 5, 16) });
+  assert.equal(result.parsed.length, 3);
+  assert.deepEqual(result.parsed.map((event) => event.date), ['2026-06-18', '2026-06-19', '2026-06-20']);
+  assert.ok(result.parsed.every((event) => event.time === '14:00' && event.title === '课程设计答辩' && event.dateRole === 'range'));
+});
+
+test('uses the editable notice date for relative expressions', () => {
+  const input = '明天 9:00 交小组作业。';
+  const today = new Date(2026, 11, 16);
+  const oldNotice = new Date(2026, 11, 10);
+  assert.equal(parseNotice(input, today, { noticeDate: today }).parsed[0].date, '2026-12-17');
+  assert.equal(parseNotice(input, today, { noticeDate: oldNotice }).parsed[0].date, '2026-12-11');
+});

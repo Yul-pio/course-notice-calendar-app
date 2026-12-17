@@ -187,117 +187,181 @@ function normalizedText(text) {
   return text.toLowerCase().replace(/\s+/g, '').replace(/[“”‘’"'`]/g, '');
 }
 
+function countMainText(text) {
+  const source = String(text || '');
+  const body = source.split(/\n?\s*(?:参考文献|references)\s*[:：]?\s*\n?/i)[0] || source;
+  const cjk = (body.match(/[\u3400-\u9fff]/g) || []).length;
+  const latin = (body.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length;
+  return { count: cjk + latin, cjk, latin, bodyLength: body.replace(/\s/g, '').length };
+}
+
+function findEvidence(usable, term, maxLength = 70) {
+  for (const document of usable) {
+    const index = document.text.toLowerCase().indexOf(term.toLowerCase());
+    if (index >= 0) {
+      const excerpt = document.text.slice(Math.max(0, index - 24), index + term.length + 36).replace(/\s+/g, ' ').trim();
+      return `${document.name}：“${excerpt}”`;
+    }
+  }
+  return '';
+}
+
 function analyzeRequirement(text, documents) {
-  const usable = documents.filter((document) => !document.error);
+  const allDocuments = Array.isArray(documents) ? documents : [];
+  const usable = allDocuments.filter((document) => !document.error);
   const combinedText = usable.map((document) => document.text).join('\n');
   const normalizedBody = normalizedText(combinedText);
-  const names = usable.map((document) => document.name.toLowerCase());
-  const pdfRequired = /\.pdf\b|pdf格式|pdf文件/i.test(text);
-  const docxRequired = /\.docx\b|word格式|word文档/i.test(text);
+  const files = allDocuments.map((document) => document.name).filter(Boolean);
+  const lowerNames = files.map((name) => name.toLowerCase());
   const checks = [];
   const addCheck = (status, message) => checks.push({ status, message });
+  const hasFiles = files.length > 0;
 
-  if (pdfRequired || docxRequired) {
-    const expected = [
-      ...(pdfRequired ? ['PDF'] : []),
-      ...(docxRequired ? ['DOCX'] : [])
-    ];
-    const found = expected.filter((format) => names.some((name) => name.endsWith(`.${format.toLowerCase()}`)));
-    if (!usable.length) {
-      addCheck('manual', `要求格式为 ${expected.join('、')}，但还没有读取提交文件。`);
-    } else if (found.length === expected.length) {
-      const evidence = usable.filter((document) => expected.some((format) => document.name.toLowerCase().endsWith(`.${format.toLowerCase()}`))).map((document) => document.name);
-      addCheck('matched', `格式线索：找到 ${found.join('、')} 文件（${evidence.join('、')}）。`);
+  const expectedFormats = [];
+  if (/\.pdf\b|pdf格式|pdf文件|提交pdf/i.test(text)) expectedFormats.push({ label: 'PDF', extensions: ['.pdf'] });
+  if (/\.docx?\b|word格式|word文档|提交word/i.test(text)) expectedFormats.push({ label: 'DOCX', extensions: ['.docx', '.doc'] });
+  if (/excel|xlsx|xls格式|电子表格/i.test(text)) expectedFormats.push({ label: 'Excel', extensions: ['.xlsx', '.xls', '.csv'] });
+  if (/ppt|pptx|演示文稿/i.test(text)) expectedFormats.push({ label: 'PPT', extensions: ['.ppt', '.pptx'] });
+  if (/压缩包|\.zip\b|\.rar\b/i.test(text)) expectedFormats.push({ label: '压缩包', extensions: ['.zip', '.rar', '.7z'] });
+
+  if (expectedFormats.length) {
+    if (!hasFiles) {
+      addCheck('manual', `要求 ${expectedFormats.map((item) => item.label).join('、')} 格式，但还没有选择提交文件。`);
     } else {
-      addCheck('attention', `格式线索：未找到 ${expected.filter((format) => !found.includes(format)).join('、')} 文件，可能漏选或格式不符。`);
+      const missing = expectedFormats.filter((item) => !lowerNames.some((name) => item.extensions.some((ext) => name.endsWith(ext))));
+      const found = expectedFormats.filter((item) => !missing.includes(item));
+      if (missing.length) addCheck('attention', `格式线索：未在已选文件中找到 ${missing.map((item) => item.label).join('、')}；已选：${files.join('、')}。`);
+      else addCheck('matched', `格式线索：找到 ${found.map((item) => item.label).join('、')} 文件（${files.join('、')}）。`);
     }
   }
 
-  const minWords = text.match(/(?:不少于|至少|不低于)\s*(\d{2,6})\s*字/) ?? text.match(/(\d{2,6})\s*字以上/);
-  const maxWords = text.match(/(?:不超过|至多|最多)\s*(\d{2,6})\s*字/);
+  const minWords = text.match(/(?:不少于|至少|不低于|不得少于|不能少于)\s*(\d{2,6})\s*字/) ?? text.match(/(\d{2,6})\s*字以上/);
+  const maxWords = text.match(/(?:不超过|最多|至多|不得多于)\s*(\d{2,6})\s*字/);
   if (minWords || maxWords) {
-    const count = combinedText.replace(/\s/g, '').length;
     if (!usable.length) {
-      addCheck('manual', '还没有可读取的正文，无法估算字数。');
-    } else if (minWords && count < Number(minWords[1])) {
-      addCheck('attention', `已读文件合计约 ${count} 字，低于 ${minWords[1]} 字；请确认是否漏选文件。`);
-    } else if (maxWords && count > Number(maxWords[1])) {
-      addCheck('attention', `已读文件合计约 ${count} 字，超过 ${maxWords[1]} 字；请确认统计口径。`);
+      addCheck('manual', '还没有读取到可统计的正文，无法估算字数。');
     } else {
-      addCheck('matched', `已读文件合计约 ${count} 字，符合字数线索；统计可能包含标题等内容。`);
-    }
-  }
-
-  const includes = text.match(/(?:包含|包括|需有|必须有|应有|需包含|应包含)\s*([^。；;\n]+)/);
-  if (includes) {
-    const terms = includes[1]
-      .split(/[、，,]/)
-      .flatMap((part) => part.split(/以及|和|及|与/))
-      .map((term) => normalizedText(term).replace(/[：:。.!！?？]/g, ''))
-      .filter((term) => term.length >= 2);
-    if (terms.length) {
-      if (!usable.length) {
-        addCheck('manual', `要求包含 ${terms.join('、')}，但还没有可读取的正文。`);
+      const stats = countMainText(combinedText);
+      if (minWords && stats.count < Number(minWords[1])) {
+        addCheck('attention', `正文约 ${stats.count.toLocaleString('zh-CN')} 字，低于要求的 ${minWords[1]} 字（已尽量排除参考文献部分）。`);
+      } else if (maxWords && stats.count > Number(maxWords[1])) {
+        addCheck('attention', `正文约 ${stats.count.toLocaleString('zh-CN')} 字，超过要求的 ${maxWords[1]} 字（统计包含标题等，请确认口径）。`);
       } else {
-        const missing = terms.filter((term) => !normalizedBody.includes(term));
-        const found = terms.filter((term) => !missing.includes(term));
-        const evidence = found.slice(0, 3).map((term) => {
-          const source = usable.find((document) => normalizedText(document.text).includes(term));
-          if (!source) return '';
-          const index = source.text.toLowerCase().indexOf(term.toLowerCase());
-          const excerpt = index < 0
-            ? '找到原词（可能因换行无法显示片段）'
-            : `“${source.text.slice(Math.max(0, index - 24), index + term.length + 36).replace(/\s+/g, ' ')}”`;
-          return `${term} → ${source.name} ${excerpt}`;
-        }).filter(Boolean);
-        const message = [
-          found.length ? `找到原词：${found.join('、')}` : '',
-          missing.length ? `未找到：${missing.join('、')}（可能是措辞不同）` : '',
-          evidence.length ? `证据：${evidence.join('；')}` : ''
-        ].filter(Boolean).join('。');
-        addCheck(missing.length ? 'attention' : 'matched', `${message}。`);
+        addCheck('matched', `正文约 ${stats.count.toLocaleString('zh-CN')} 字，符合字数范围线索；统计口径为中文按字、英文按词，并尽量排除参考文献。`);
       }
     }
   }
 
+  const includes = text.match(/(?:需包含|应包含|须包含|需有|必须有|应有|包括|包含)\s*([^。；;\n]+)/);
+  if (includes) {
+    const terms = includes[1]
+      .split(/[、，,]/)
+      .flatMap((part) => part.split(/以及|和|及|与/))
+      .map((term) => term.replace(/[：:。.!！?？\s]/g, '').trim())
+      .filter((term) => term.length >= 2 && !/^(?:如下|以下|这些|以上|内容|要求|部分)$/.test(term));
+    if (terms.length) {
+      if (!usable.length) {
+        addCheck('manual', `要求包含 ${terms.join('、')}，但还没有读取到提交文件正文。`);
+      } else {
+        const missing = terms.filter((term) => !normalizedBody.includes(normalizedText(term)));
+        const found = terms.filter((term) => !missing.includes(term));
+        const evidence = found.slice(0, 3).map((term) => findEvidence(usable, term)).filter(Boolean);
+        const parts = [];
+        if (found.length) parts.push(`找到原词：${found.join('、')}`);
+        if (missing.length) parts.push(`未检测到：${missing.join('、')}（可能用了同义表达，请人工确认）`);
+        if (evidence.length) parts.push(`证据：${evidence.join('；')}`);
+        addCheck(missing.length ? 'attention' : 'matched', `${parts.join('。')}。`);
+      }
+    }
+  }
+
+  const nameTemplateMatch = text.match(/文件名为?\s*[“"'「]?([^”"'」，,。；;\n]+)[”"'」]?/) || text.match(/命名(?:格式)?(?:为|是)?\s*[“"'「]?([^”"'」，,。；;\n]+)[”"'」]?/);
   if (/文件名|命名/.test(text)) {
-    const fileNames = usable.map((document) => document.name);
-    addCheck('manual', fileNames.length
-      ? `请人工核对文件名模板。已读取：${fileNames.join('、')}。`
-      : '请人工核对文件名模板。');
+    if (!nameTemplateMatch) {
+      addCheck('manual', hasFiles ? `请人工核对文件名要求。已选：${files.join('、')}。` : '请人工核对文件名要求。');
+    } else {
+      const template = nameTemplateMatch[1].replace(/[“”"'「」\s]/g, '').replace(/[。；;，,].*$/, '');
+      const expectedParts = template.split(/[-_—–]/).filter(Boolean).length;
+      if (!hasFiles) {
+        addCheck('manual', `要求文件名格式为“${template}”，但还没有选择提交文件。`);
+      } else {
+        const basenames = files.map((name) => name.split(/[\\/]/).pop().replace(/\.[^.]+$/, ''));
+        const matching = basenames.filter((base) => base.split(/[-_—–]/).filter(Boolean).length === expectedParts);
+        if (matching.length) addCheck('matched', `文件名结构匹配：模板“${template}”要求 ${expectedParts} 段，已找到 ${matching.map((name) => name + '（可核对其中的学号、姓名内容）').join('、')}。`);
+        else addCheck('attention', `文件名结构可能不一致：模板“${template}”要求 ${expectedParts} 段，已选为 ${basenames.join('、')}。`);
+      }
+    }
   }
+
+  const deadlineMatch = text.match(/(?:20(\d{2})年)?(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})[:：点时](\d{1,2})?分?)?/) || text.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?:\s*(\d{1,2})[:：点时](\d{1,2})?分?)?/);
   if (/截止|截至|最晚|之前|前提交|前完成|提交时间/.test(text)) {
-    addCheck('manual', '截止时间无法从提交文件验证，请对照原通知确认。');
+    if (deadlineMatch) {
+      const year = deadlineMatch[1] ? (deadlineMatch[1].length === 2 ? 2000 + Number(deadlineMatch[1]) : Number(deadlineMatch[1])) : new Date().getFullYear();
+      const month = Number(deadlineMatch[2]);
+      const day = Number(deadlineMatch[3]);
+      const hour = deadlineMatch[4] ? Number(deadlineMatch[4]) : 23;
+      const minute = deadlineMatch[5] ? Number(deadlineMatch[5]) : 59;
+      let deadline = new Date(year, month - 1, day, hour, minute, 0);
+      if (deadline.getTime() < Date.now() && !deadlineMatch[1] && (Date.now() - deadline.getTime()) > 90 * 86400000) deadline = new Date(year + 1, month - 1, day, hour, minute, 0);
+      if (Number.isNaN(deadline.getTime())) addCheck('manual', '截止时间格式无法可靠解析，请对照原文确认。');
+      else if (deadline.getTime() < Date.now()) addCheck('attention', `截止时间可能已过：${deadline.toLocaleString('zh-CN', { hour12: false })}，请立即确认是否还能提交。`);
+      else {
+        const daysLeft = Math.ceil((deadline.getTime() - Date.now()) / 86400000);
+        addCheck('manual', `截止时间：${deadline.toLocaleString('zh-CN', { hour12: false })}（约剩 ${daysLeft} 天）。工具无法确认是否已提交，请提交后保留成功凭证。`);
+      }
+    } else {
+      addCheck('manual', '截止时间无法从提交文件验证，请对照原通知确认。');
+    }
   }
-  if (/评分|分值|占比|占\s*\d+%|评分标准|评价标准/.test(text)) {
-    addCheck('manual', '评分质量无法自动判断，请逐条对照评分标准。');
+
+  const referenceRequirement = text.match(/(?:参考文献|引用文献)\s*(?:不少于|至少|不低于|不得少于)\s*(\d{1,2})\s*篇/);
+  if (referenceRequirement) {
+    const minRefs = Number(referenceRequirement[1]);
+    if (!usable.length) {
+      addCheck('manual', `要求参考文献不少于 ${minRefs} 篇，但还没有读取到正文。`);
+    } else {
+      const refSection = combinedText.split(/(?:参考文献|references)\s*[:：]?/i).slice(1).join('\n');
+      const refEntries = refSection.match(/(?:^|\n)\s*(?:\[\d+\]|\d+[.、])\s*\S+/g) || [];
+      const bracketCount = new Set((refSection.match(/\[\d+\]/g) || [])).size;
+      const refCount = Math.max(refEntries.length, bracketCount);
+      if (refCount < minRefs) addCheck('attention', `检测到参考文献约 ${refCount} 篇，低于要求的 ${minRefs} 篇；请确认是否漏写或格式不是编号列表。`);
+      else addCheck('matched', `检测到参考文献约 ${refCount} 篇，满足不少于 ${minRefs} 篇的数量线索；格式和真实性仍需人工确认。`);
+    }
   }
-  if (/原始数据|截图|附件|源代码|源码|演示文稿|视频|电子表格/.test(text)) {
-    addCheck('manual', '请逐个核对附件或截图；当前版本只读取 PDF / DOCX 正文，不能确认嵌入图片或独立附件是否齐全。');
+
+  const duplicateRate = text.match(/(?:查重率|重复率)[^\d]{0,8}(\d{1,2})\s*%/);
+  if (duplicateRate) addCheck('manual', `要求查重率 / 重复率不超过 ${duplicateRate[1]}%。工具无法联网查重，请在提交前用学校指定系统检测。`);
+
+  if (/原始数据|数据表|Excel|电子表格|截图|源代码|源码|演示文稿|PPT|视频|音频|图片|照片|附件/i.test(text)) {
+    if (!hasFiles) {
+      addCheck('manual', '要求包含附件或材料，但还没有选择提交文件。');
+    } else {
+      const required = [];
+      if (/原始数据|数据表|Excel|电子表格/i.test(text)) required.push({ label: '数据表 / Excel', extensions: ['.xlsx', '.xls', '.csv'] });
+      if (/截图|图片|照片/i.test(text)) required.push({ label: '图片 / 截图', extensions: ['.png', '.jpg', '.jpeg', '.webp', '.gif'] });
+      if (/演示文稿|PPT/i.test(text)) required.push({ label: 'PPT / 演示文稿', extensions: ['.ppt', '.pptx'] });
+      if (/源代码|源码/i.test(text)) required.push({ label: '源代码 / 压缩包', extensions: ['.zip', '.rar', '.7z', '.py', '.js', '.ts', '.java', '.c', '.cpp', '.cs', '.html', '.css', '.sql'] });
+      if (/视频|音频/i.test(text)) required.push({ label: '音视频', extensions: ['.mp4', '.mov', '.avi', '.mp3', '.wav', '.m4a'] });
+      if (!required.length) addCheck('manual', '请逐个核对附件或截图是否齐全；当前版本只读取 PDF / DOCX 正文。');
+      else {
+        const missing = required.filter((item) => !lowerNames.some((name) => item.extensions.some((ext) => name.endsWith(ext))));
+        if (missing.length) addCheck('attention', `未在已选文件中发现：${missing.map((item) => item.label).join('、')}；已选：${files.join('、')}。`);
+        else addCheck('matched', `附件类型线索：已找到 ${required.map((item) => item.label).join('、')}；内容是否正确仍需人工核对。`);
+      }
+    }
   }
-  if (/原创|独立完成|不得抄袭|禁止抄袭|查重|重复率|引用|参考文献|注明出处|学术诚信/.test(text)) {
-    addCheck('manual', '请确认是否按要求独立完成、规范引用并注明出处；当前工具无法验证原创性和引用格式。');
-  }
-  if (/小组|组队|团队|成员|分工|每组|组长|合作完成/.test(text)) {
-    addCheck('manual', '请核对小组人数、成员信息和分工是否已按要求写清楚。');
-  }
-  if (/答辩|汇报|展示|演讲|讲解|路演/.test(text)) {
-    addCheck('manual', '请核对汇报时长、展示文件、场地或线上安排以及答辩顺序。');
-  }
-  if (/学习通|超星|雨课堂|智慧树|邮箱|邮件|发送至|发送到|提交到|上传到|上传至|提交平台|平台提交|群文件|钉钉|企业微信/.test(text)) {
-    addCheck('manual', '请确认提交平台或收件人无误，并在提交后保留成功凭证。');
-  }
-  if (/迟交|逾期|补交|晚交|每天扣|扣\s*\d+\s*%|取消资格|不予接收/.test(text)) {
-    addCheck('manual', '请留意迟交扣分或不予接收规则，尽量提前完成提交。');
-  }
-  if (!checks.length) addCheck('manual', '这类补充要求暂时无法自动判断，请对照原文确认是否完成。');
+
+  if (/原创|独立完成|不得抄袭|禁止抄袭|学术诚信/.test(text)) addCheck('manual', '请确认是否为独立完成、是否存在未注明出处的内容。当前工具无法验证原创性。');
+  if (/小组|组队|团队|成员|分工|每组|组长|合作完成/.test(text)) addCheck('manual', '请核对小组人数、成员信息、分工和贡献说明是否齐全。');
+  if (/答辩|汇报|展示|演讲|讲解|路演/.test(text)) addCheck('manual', '请核对汇报时长、展示文件、场地或线上安排以及答辩顺序。');
+  if (/学习通|超星|雨课堂|智慧树|邮箱|邮件|发送至|发送到|提交到|上传到|上传至|提交平台|平台提交|群文件|钉钉|企业微信/.test(text)) addCheck('manual', '请确认提交平台或收件人无误，并在提交后保留成功凭证。');
+  if (/迟交|逾期|补交|晚交|每天扣|扣\s*\d+\s*%|取消资格|不予接收/.test(text)) addCheck('manual', '请留意迟交扣分或不予接收规则，提交前再次确认时间与文件版本。');
+  if (!checks.length) addCheck('manual', '这项要求暂时无法自动判断，请对照原文确认是否完成。');
+
   const status = checks.some((check) => check.status === 'attention')
     ? 'attention'
     : checks.some((check) => check.status === 'manual') ? 'manual' : 'matched';
-  return {
-    status,
-    message: checks.map((check) => check.message).join(' ')
-  };
+  return { status, message: checks.map((check) => check.message).join(' ') };
 }
 
 function getVisibleItems() {

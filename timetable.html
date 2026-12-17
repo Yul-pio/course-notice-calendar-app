@@ -43,13 +43,13 @@
     <section class="workspace" aria-label="课表截图导入工具">
       <div class="panel">
         <div class="panel-heading">
-          <div><span class="step">01</span><h2>选择课表截图</h2></div>
+          <div><span class="step">01</span><h2>选择课表截图或表格</h2></div>
         </div>
         <label class="upload-box" for="timetable-image">
           <span class="upload-icon" aria-hidden="true">↑</span>
-          <strong>点击选择课表图片</strong>
-          <span>支持 PNG、JPG、WebP，建议包含完整课程表格和清晰文字</span>
-          <input id="timetable-image" type="file" accept="image/png,image/jpeg,image/webp">
+          <strong>点击选择课表截图，或 CSV / XLSX / HTML 课表</strong>
+          <span>截图支持 PNG / JPG / WebP；表格支持 CSV / XLSX / HTML（第一行需有表头）</span>
+          <input id="timetable-image" type="file" accept=".png,.jpg,.jpeg,.webp,.csv,.tsv,.xlsx,.html,.htm,image/png,image/jpeg,image/webp,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/html">
         </label>
         <div class="image-preview" id="image-preview" hidden>
           <img id="preview-image" alt="已选择的课表截图预览">
@@ -59,7 +59,7 @@
             <button class="text-button" id="remove-image" type="button">移除图片</button>
           </div>
         </div>
-        <p class="privacy-note">图片只在本机识别，不会上传或保存。课程草稿和作息设置仅保存在当前浏览器，可随时清除。</p>
+        <p class="privacy-note">图片和课表表格只在本机处理，不会上传或保存。优先使用 CSV / XLSX / HTML 表格导入，准确率比截图 OCR 更高；课程草稿和作息设置仅保存在当前浏览器。</p>
         <div class="timetable-actions">
           <span class="progress-label" id="ocr-status" role="status" aria-live="polite">等待选择图片</span>
           <button class="primary-button" id="recognize-button" type="button" disabled>识别并整理整张表 <span aria-hidden="true">→</span></button>

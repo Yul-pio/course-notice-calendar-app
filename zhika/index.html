@@ -91,9 +91,9 @@
         </div>
 
         <div class="drop-zone" id="drop-zone" tabindex="0" role="button" aria-label="选择或拖入 PDF、Word、TXT、Markdown 文件">
-          <input id="source-file" type="file" multiple accept=".pdf,.docx,.txt,.md,.markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" hidden>
+          <input id="source-file" type="file" multiple accept=".pdf,.docx,.txt,.md,.markdown,.csv,.xlsx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,text/markdown" hidden>
           <span class="drop-icon" aria-hidden="true">＋</span>
-          <span class="drop-copy"><strong>拖入资料，或点击选择文件</strong><small>支持 PDF / DOCX / TXT / Markdown，单个不超过 15 MB，一次最多 3 个</small></span>
+          <span class="drop-copy"><strong>拖入资料或单词表，或点击选择文件</strong><small>支持 PDF / DOCX / TXT / Markdown / CSV / XLSX，单个不超过 15 MB，一次最多 3 个</small></span>
           <span class="drop-action">选择文件</span>
         </div>
         <p class="file-status" id="file-status" role="status" hidden></p>
@@ -117,6 +117,12 @@
           <button class="primary-button" id="generate-button" type="button">生成复习卡片 <span aria-hidden="true">→</span></button>
         </div>
         <div class="error-box" id="source-error" role="alert" hidden></div>
+        <div class="backup-tools" aria-label="卡组备份">
+          <span>卡组自动保存在当前浏览器</span>
+          <button class="text-button" id="export-backup" type="button">导出备份</button>
+          <button class="text-button" id="import-backup" type="button">导入备份</button>
+          <input id="backup-file" type="file" accept=".json,application/json" hidden>
+        </div>
       </div>
 
       <section class="panel result-panel zhika-result-panel" id="result-panel" aria-labelledby="result-title" hidden>
@@ -139,12 +145,21 @@
         <div class="result-toolbar">
           <div class="filter-tabs" role="tablist" aria-label="筛选卡片">
             <button class="filter-tab is-active" type="button" role="tab" aria-selected="true" data-filter="all">全部 <span id="filter-count-all">0</span></button>
+            <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="vocab">单词 <span id="filter-count-vocab">0</span></button>
             <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="qa">问答 <span id="filter-count-qa">0</span></button>
+            <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="definition">定义 <span id="filter-count-definition">0</span></button>
             <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="cloze">填空 <span id="filter-count-cloze">0</span></button>
             <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="known">已掌握 <span id="filter-count-known">0</span></button>
           </div>
           <div class="result-toolbar-actions">
-            <label class="study-scope"><input id="only-unmastered" type="checkbox"> 只复习未掌握</label>
+            <label class="study-scope">复习范围
+              <select id="study-mode">
+                <option value="due">今日到期</option>
+                <option value="wrong">只复习错题</option>
+                <option value="cram">考试突击（全部）</option>
+                <option value="unmastered">只复习未掌握</option>
+              </select>
+            </label>
             <button class="secondary-button" id="add-card" type="button">＋ 手动加一张</button>
             <button class="primary-button" id="start-study" type="button">开始复习 <span aria-hidden="true">→</span></button>
           </div>
@@ -158,19 +173,19 @@
         </div>
 
         <div class="export-panel">
-          <div class="export-copy"><strong>卡片校对好了？</strong><span id="export-note">直接下载 Anki 可导入的 CSV，或者复制一份纯文字问答清单。</span></div>
+          <div class="export-copy"><strong>卡片会自动保存在本机</strong><span id="export-note">直接在站内复习即可；需要 Anki 时，再导出带字段说明的导入包。</span></div>
           <div class="export-actions">
             <button class="secondary-button" id="copy-text" type="button">复制问答文本</button>
-            <button class="primary-button" id="download-csv" type="button">导出 Anki CSV <span aria-hidden="true">↓</span></button>
+            <button class="primary-button" id="download-csv" type="button">导出 Anki 导入包 <span aria-hidden="true">↓</span></button>
           </div>
         </div>
         <details class="import-help">
-          <summary>导出后怎么导入 Anki？</summary>
+          <summary>站内复习还是导入 Anki？看这里的字段规则</summary>
           <ol>
-            <li>点“导出 Anki CSV”，下载文件。文件包含 Front、Back、Tags 三列，Excel 也能打开。</li>
-            <li>打开 Anki（电脑版或网页版），选择“文件 → 导入”，并选中刚下载的 CSV。</li>
-            <li>字段分隔符选“逗号”，确认 Front 对应正面、Back 对应背面、Tags 对应标签。</li>
-            <li>按提示导入后，卡片会进入 Anki；填空卡会作为“正面有空格、背面是关键词”的普通卡导入。</li>
+            <li>普通用户直接在网页点“开始复习”即可，不需要安装 Anki。</li>
+            <li>需要 Anki：点“导出 Anki 导入包”，解压后会得到 问答卡.txt、填空卡.txt 和 导入说明.txt。</li>
+            <li>问答 / 单词 / 定义卡：Anki 里选“文件 → 导入”，笔记类型选 Basic，分隔符选 Tab，Front → 正面、Back → 背面、Tags → 标签。</li>
+            <li>填空卡：笔记类型选 Cloze，Text → 正面、Back Extra → 背面、Tags → 标签；文件已转换成 {{c1::答案}} 语法。</li>
           </ol>
         </details>
       </section>
@@ -289,8 +304,9 @@
       <div class="study-progress-track" aria-hidden="true"><span id="study-progress-fill"></span></div>
       <h2 class="sr-only" id="study-title">闪卡复习</h2>
       <div class="study-stage" id="study-stage">
-        <div class="study-meta"><span class="study-type" id="study-type">问答卡</span><span id="study-source"></span></div>
+        <div class="study-meta"><span class="study-type" id="study-type">问答卡</span><span id="study-source"></span><button class="study-speak" id="study-speak" type="button" hidden>朗读单词</button></div>
         <div class="study-question" id="study-question"></div>
+        <p class="study-swipe-hint" id="study-swipe-hint">点卡片翻面</p>
         <button class="primary-button study-reveal" id="study-reveal" type="button">显示答案 <kbd>空格</kbd></button>
         <div class="study-answer-wrap" id="study-answer-wrap" hidden>
           <div class="study-answer-label">答案</div>
@@ -311,6 +327,15 @@
           <button class="primary-button" id="study-finish" type="button">结束复习</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="import-preview-overlay" id="import-preview-overlay" hidden>
+    <div class="import-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="import-preview-title">
+      <div class="import-preview-head"><div><span class="study-kicker">导入前确认</span><h3 id="import-preview-title">文本预览</h3></div><button class="study-close" id="import-preview-cancel-x" type="button">取消</button></div>
+      <p class="import-preview-meta" id="import-preview-meta"></p>
+      <pre class="import-preview-text" id="import-preview-text"></pre>
+      <div class="import-preview-actions"><button class="secondary-button" id="import-preview-cancel" type="button">取消</button><button class="primary-button" id="import-preview-confirm" type="button">确认导入</button></div>
     </div>
   </div>
 

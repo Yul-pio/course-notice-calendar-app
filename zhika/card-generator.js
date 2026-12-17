@@ -13,6 +13,18 @@
     '研究', '表明', '指出', '认为', '说明', '理论', '定义', '概念', '特点', '作用', '目的', '原因', '方式'
   ]);
 
+  const CARD_TYPES = new Set(['vocab', 'qa', 'cloze', 'definition']);
+
+  function normalizeCardType(value) {
+    const raw = String(value || '').trim().toLowerCase();
+    if (CARD_TYPES.has(raw)) return raw;
+    if (raw === '填空' || raw === '填空题') return 'cloze';
+    if (raw === '定义' || raw === '定义卡') return 'definition';
+    if (raw === '单词' || raw === '单词卡' || raw === '词汇' || raw === 'vocab' || raw === 'vocabulary') return 'vocab';
+    if (raw === '问答' || raw === '问答卡') return 'qa';
+    return 'qa';
+  }
+
   function normalizeText(value) {
     return String(value == null ? '' : value)
       .replace(/\r\n?/g, '\n')
@@ -164,7 +176,7 @@
       const subject = stripTerminalPunctuation(definitionMatch[1]);
       const meaning = stripTerminalPunctuation(definitionMatch[3]).replace(/^[：:]\s*/, '');
       if (meaning.length >= 4) {
-        return buildCard('qa', `“${subject}”是什么？`, meaning, sentence, index, prefix);
+        return buildCard('definition', `“${subject}”是什么？`, meaning, sentence, index, prefix);
       }
     }
 
@@ -219,7 +231,7 @@
       const subject = stripTerminalPunctuation(plainDefinition[1]);
       const meaning = stripTerminalPunctuation(plainDefinition[2]).replace(/^[：:]\s*/, '');
       if (meaning.length >= 4 && !/^(?:因为|由于|为了|通过|由|在|对|向|把|将|被)/.test(meaning)) {
-        return buildCard('qa', `“${subject}”是什么？`, meaning, sentence, index, prefix);
+        return buildCard('definition', `“${subject}”是什么？`, meaning, sentence, index, prefix);
       }
     }
 
@@ -375,7 +387,7 @@
       let answer = stripTerminalPunctuation(rawAnswer);
       if (!question || !answer || question.length < 2 || answer.length < 1) continue;
 
-      let type = item.type === 'cloze' || item.type === '填空' ? 'cloze' : 'qa';
+      let type = normalizeCardType(item.type);
       if (type === 'cloze') {
         if (!/_{2,}|（\s*）|\(\s*\)/.test(question)) type = 'qa';
         else question = question.replace(/（\s*）|\(\s*\)|_{2,}/, '____');
@@ -387,14 +399,21 @@
       const signature = `${type}|${question.replace(/\s/g, '').toLowerCase()}|${answer.replace(/\s/g, '').toLowerCase()}`;
       if (seen.has(signature)) continue;
       seen.add(signature);
-      cards.push({
+      const card = {
         id: uniqueId('ai', question, answer, cards.length),
         type,
         question,
         answer,
         source,
         known: false
-      });
+      };
+      if (type === 'vocab') {
+        card.word = typeof item.word === 'string' && item.word.trim() ? item.word.trim() : question;
+        card.meaning = answer;
+        card.phonetic = typeof item.phonetic === 'string' ? item.phonetic.trim() : '';
+        card.example = typeof item.example === 'string' ? item.example.trim() : '';
+      }
+      cards.push(card);
     }
     return cards;
   }
@@ -411,8 +430,8 @@
       '出卡要求：',
       '1. 优先覆盖定义、分类、步骤、因果、作用和易混淆概念；不要出空泛的“本章讲了什么”。',
       `2. 生成 ${cardCount} 张左右的卡片，每题只考一个明确知识点，问题要能独立看懂。`,
-      '3. 每张卡片只能使用 qa 或 cloze 两种类型。',
-      '4. qa 卡片给出明确问题与简洁答案；cloze 卡片的问题中必须且只能包含一个 ____，答案填被挖掉的关键词。',
+      '3. 每张卡片只能使用 qa、cloze、definition、vocab 四种类型。',
+      '4. qa 给出明确问题与简洁答案；definition 考术语定义；vocab 考单词释义，并尽量提供 phonetic 和 example；cloze 的问题中必须且只能包含一个 ____，答案填被挖掉的关键词。',
       '5. source 必须是资料中的一句原文或忠实短摘录，便于人工核对。',
       '6. 不要重复出题。若资料太少，就少出几张，不要凑数。',
       '7. 只输出 JSON 数组，不要 Markdown 代码块，不要额外解释。',
@@ -421,6 +440,8 @@
       '[',
       '  {"type":"qa","question":"……？","answer":"……","source":"原文依据"},',
       '  {"type":"cloze","question":"……____……","answer":"关键词","source":"原文依据"}',
+      '  {"type":"definition","question":"……是什么？","answer":"……","source":"原文依据"}',
+      '  {"type":"vocab","question":"word","answer":"释义","phonetic":"/.../","example":"例句","source":"原文依据"}',
       ']',
       '',
       `资料${truncated ? `（以下为前 ${excerpt.length} 字）` : ''}：`,
@@ -437,7 +458,8 @@
     const rows = ['Front,Back,Tags'];
     for (const card of Array.isArray(cards) ? cards : []) {
       if (!card || !String(card.question || '').trim() || !String(card.answer || '').trim()) continue;
-      const tag = card.type === 'cloze' ? '知卡 AI闪卡 填空' : '知卡 AI闪卡 问答';
+      const labels = { vocab: '单词', qa: '问答', cloze: '填空', definition: '定义' };
+      const tag = `知卡 AI闪卡 ${labels[card.type] || '问答'}`;
       rows.push([csvEscape(card.question), csvEscape(card.answer), csvEscape(tag)].join(','));
     }
     return `\ufeff${rows.join('\r\n')}\r\n`;
@@ -448,7 +470,8 @@
     if (!usable.length) return '';
     const lines = [`知卡复习清单（共 ${usable.length} 张）`, ''];
     usable.forEach((card, index) => {
-      lines.push(`${index + 1}. ${card.type === 'cloze' ? '【填空】' : '【问答】'} ${String(card.question).trim()}`);
+      const typeLabel = { vocab: '单词', qa: '问答', cloze: '填空', definition: '定义' }[card.type] || '问答';
+      lines.push(`${index + 1}. 【${typeLabel}】 ${String(card.question).trim()}`);
       lines.push(`答：${String(card.answer).trim()}`);
       lines.push('');
     });
@@ -457,6 +480,7 @@
 
   return {
     normalizeText,
+    normalizeCardType,
     splitSentences,
     generateLocalCards,
     parseAiCardsResponse,

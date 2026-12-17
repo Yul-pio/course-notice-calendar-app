@@ -1,4 +1,5 @@
 import { normalizeText, parseScheduleLines, getCourseWeeks, parsePeriodTimes, extractTextLines, scoreParsedCourses, extractTimeBands, estimatePeriodTimes } from './timetable-parser.mjs';
+import { parseTimetableFile } from './timetable-import.mjs';
 
 const imageInput = document.querySelector('#timetable-image');
 const preview = document.querySelector('#image-preview');
@@ -567,13 +568,41 @@ function shouldRetryOcr(parsedCourses) {
   return parsedCourses.length < 4 || flagged >= Math.ceil(parsedCourses.length / 2);
 }
 
-imageInput.addEventListener('change', () => {
+imageInput.addEventListener('change', async () => {
   clearError();
   const file = imageInput.files?.[0];
   if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+  const extension = String(file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+  if (['csv', 'tsv', 'xlsx', 'html', 'htm'].includes(extension)) {
     clearSelectedImage();
-    showError('请选择 PNG、JPG 或 WebP 图片。');
+    statusLabel.textContent = '正在读取课表表格，请稍候……';
+    recognizeButton.disabled = true;
+    try {
+      const result = await parseTimetableFile(file);
+      courses = result.courses;
+      reviewConfirmed.checked = false;
+      if (autoTimeNote) { autoTimeNote.hidden = true; autoTimeNote.textContent = ''; }
+      preview.hidden = true;
+      const columnSummary = Object.entries(result.columns).map(([key, index]) => key + '=第' + (index + 1) + '列').join('，');
+      ocrText.textContent = '数据来源：' + file.name + '（' + result.kind + '）\n表头映射：' + columnSummary + '\n\n' + result.courses.map((course, index) => (index + 1) + '. ' + course.name + ' | ' + (weekdays[course.day] || '星期?') + ' | ' + (course.weeks || '周次?') + ' | 第' + course.sectionStart + '-' + course.sectionEnd + '节 | ' + (course.room || '教室?')).join('\n');
+      renderCourses();
+      statusLabel.textContent = '已从' + result.kind + '读取 ' + courses.length + ' 条课程' + (result.warnings.length ? '，' + result.warnings.length + ' 行需核对' : '，字段完整');
+      if (result.warnings.length) {
+        showError('有 ' + result.warnings.length + ' 行存在无法识别的字段，请在下方表格中修正：' + result.warnings.slice(0, 3).join('；'));
+      }
+      draftStatus.textContent = '表格导入完成，草稿已保存在当前浏览器';
+    } catch (error) {
+      courses = [];
+      coursePanel.hidden = true;
+      statusLabel.textContent = '表格读取失败';
+      showError(error instanceof Error ? error.message : '课表表格读取失败。');
+    }
+    imageInput.value = '';
+    return;
+  }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) && !['png', 'jpg', 'jpeg', 'webp'].includes(extension)) {
+    clearSelectedImage();
+    showError('请选择 PNG、JPG、WebP 图片，或 CSV / XLSX / HTML 课表文件。');
     return;
   }
   if (file.size > 20 * 1024 * 1024) {
@@ -587,7 +616,7 @@ imageInput.addEventListener('change', () => {
   previewUrl = URL.createObjectURL(file);
   previewImage.src = previewUrl;
   document.querySelector('#image-name').textContent = file.name;
-  document.querySelector('#image-size').textContent = `${(file.size / 1024 / 1024).toFixed(1)} MB`;
+  document.querySelector('#image-size').textContent = (file.size / 1024 / 1024).toFixed(1) + ' MB';
   preview.hidden = false;
   recognizeButton.disabled = false;
   statusLabel.textContent = '图片已选择';

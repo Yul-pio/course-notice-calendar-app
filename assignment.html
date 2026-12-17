@@ -10,7 +10,7 @@
   <meta property="og:title" content="课历｜作业要求核对">
   <meta property="og:description" content="交作业前逐项核对格式、字数、附件和内容要求，文件只在本机处理。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>课历｜作业要求核对</title>
+  <title>课历｜交作业前 60 秒体检</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="assignment.css">
 </head>
@@ -29,13 +29,13 @@
     </header>
 
     <section class="intro" aria-labelledby="page-title">
-      <div class="eyebrow">本地作业交付核对</div>
-      <h1 id="page-title">交作业前，逐项核对要求</h1>
-      <p>上传老师要求和待交文件，快速核对格式、字数、附件与原文要求；也可以只粘贴文字，生成可勾选清单。</p>
+      <div class="eyebrow">交作业前 60 秒体检</div>
+      <h1 id="page-title">交作业前 60 秒体检</h1>
+      <p>上传老师要求和待交文件，自动拆分每条要求，先查格式、字数、文件名、参考文献、附件和截止时间；查不了的项会明确标成“需你确认”。</p>
       <div class="trust-pills" aria-label="使用说明">
         <span class="trust-pill">PDF / Word 本机读取</span>
         <span class="trust-pill">文件不上传</span>
-        <span class="trust-pill">结论可人工复核</span>
+        <span class="trust-pill">每项附原文依据</span>
       </div>
     </section>
 
@@ -60,16 +60,16 @@
       <div class="panel upload-panel">
         <div class="panel-heading">
           <div><span class="step">02</span><h2>选择准备提交的文件</h2></div>
-          <span class="count">PDF / DOCX</span>
+          <span class="count">正文读取 PDF / DOCX · 附件核对更多格式</span>
         </div>
         <div class="file-actions">
-          <input class="file-input" id="submission-files" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple>
+          <input class="file-input" id="submission-files" type="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.ppt,.zip,.rar,.png,.jpg,.jpeg,.webp,.txt,.md,.py,.js,.ts,.java,.c,.cpp,.cs,.html,.css,.sql,.mp4,.mov,.mp3,.wav,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple>
           <button class="secondary-button" id="files-button" type="button">选择多个文件</button>
-          <input class="file-input" id="submission-folder" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple webkitdirectory directory>
+          <input class="file-input" id="submission-folder" type="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.ppt,.zip,.rar,.png,.jpg,.jpeg,.webp,.txt,.md,.py,.js,.ts,.java,.c,.cpp,.cs,.html,.css,.sql,.mp4,.mov,.mp3,.wav,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple webkitdirectory directory>
           <button class="secondary-button" id="folder-button" type="button">选择整个文件夹</button>
           <button class="text-button" id="clear-files-button" type="button" hidden>清空选择</button>
         </div>
-        <p class="hint" id="submission-file-summary">也可以只粘贴作业要求生成清单。文件夹内只读取 PDF 和 DOCX；请不要把老师的要求文件放进提交文件夹。</p>
+        <p class="hint" id="submission-file-summary">也可以只粘贴作业要求生成清单。文件夹内只读取 PDF / DOCX 正文，其他文件用于核对文件名和附件格式；请不要把老师的要求文件放进提交文件夹。</p>
         <ul class="selected-files" id="selected-files" hidden></ul>
         <div class="analyze-action">
           <button class="primary-button" id="analyze-button" type="button">本地分析文件 <span aria-hidden="true">→</span></button>
@@ -79,21 +79,21 @@
 
       <div class="panel checklist-panel" id="checklist-panel" hidden>
         <div class="panel-heading result-heading">
-          <div><span class="step">03</span><h2>作业要求核对清单</h2></div>
+          <div><span class="step">03</span><h2>交作业前体检清单</h2></div>
           <span class="count" id="progress-count">0 / 0 项完成</span>
         </div>
         <div class="analysis-summary" id="analysis-summary">
           <div class="summary-card"><span>要求条目</span><strong id="summary-total">0</strong></div>
           <div class="summary-card is-match"><span>匹配线索</span><strong id="summary-matched">0</strong></div>
           <div class="summary-card is-warning"><span>需留意</span><strong id="summary-attention">0</strong></div>
-          <div class="summary-card is-manual"><span>人工确认</span><strong id="summary-manual">0</strong></div>
+          <div class="summary-card is-manual"><span>需你确认</span><strong id="summary-manual">0</strong></div>
         </div>
         <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
         <div class="checklist-toolbar">
           <div class="category-filters" id="category-filters" role="group" aria-label="按类别筛选要求"></div>
           <span class="filter-summary" id="filter-summary">按类别快速筛选</span>
         </div>
-        <p class="hint check-explainer">“匹配线索”只表示找到可见证据；“需留意”可能漏项或措辞不同；“人工确认”表示需要你自己对照原文。</p>
+        <p class="hint check-explainer">“匹配线索”表示在文件中找到了可见证据；“需留意”可能漏项或格式不符；“需你确认”表示工具无法自动验证，并会说明原因。</p>
         <div class="checklist" id="checklist"></div>
         <div class="document-results" id="document-results" hidden></div>
         <div class="manual-add">

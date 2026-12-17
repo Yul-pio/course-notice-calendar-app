@@ -1,4 +1,8 @@
 import { extractDocument } from './file-extractor.js';
+import { parseWordListFile } from './wordlist.mjs';
+import { cardsForMode, gradeCard, normalizeSchedule, modeCounts, dateKey, addDays } from './review-scheduler.mjs';
+import { buildAnkiPackageZip } from './anki-export.mjs';
+import { loadCurrentDeck, saveCurrentDeck, clearCurrentDeck, createBackup, parseBackup } from './storage.mjs';
 
 const ZhikaCards = globalThis.ZhikaCards;
 if (!ZhikaCards) throw new Error('卡片生成组件未加载，请刷新页面重试。');
@@ -24,7 +28,9 @@ const state = {
   filter: 'all',
   resultOpen: false,
   study: null,
-  resultMessage: '问题和答案都可以直接改；数字、否定词和专业名词请重点核对。'
+  studyMode: 'due',
+  resultMessage: '问题和答案都可以直接改；数字、否定词和专业名词请重点核对。',
+  pendingImport: null
 };
 
 const elements = {
@@ -48,11 +54,13 @@ const elements = {
   statCloze: document.querySelector('#stat-cloze'),
   statKnown: document.querySelector('#stat-known'),
   filterCountAll: document.querySelector('#filter-count-all'),
+  filterCountVocab: document.querySelector('#filter-count-vocab'),
   filterCountQa: document.querySelector('#filter-count-qa'),
+  filterCountDefinition: document.querySelector('#filter-count-definition'),
   filterCountCloze: document.querySelector('#filter-count-cloze'),
   filterCountKnown: document.querySelector('#filter-count-known'),
   filterTabs: [...document.querySelectorAll('.filter-tab')],
-  onlyUnmastered: document.querySelector('#only-unmastered'),
+  studyMode: document.querySelector('#study-mode'),
   addCard: document.querySelector('#add-card'),
   emptyAddCard: document.querySelector('#empty-add-card'),
   startStudy: document.querySelector('#start-study'),
@@ -61,6 +69,9 @@ const elements = {
   exportNote: document.querySelector('#export-note'),
   copyText: document.querySelector('#copy-text'),
   downloadCsv: document.querySelector('#download-csv'),
+  exportBackup: document.querySelector('#export-backup'),
+  importBackup: document.querySelector('#import-backup'),
+  backupFile: document.querySelector('#backup-file'),
   aiPanel: document.querySelector('#ai-panel'),
   copyAiPrompt: document.querySelector('#copy-ai-prompt'),
   aiJsonInput: document.querySelector('#ai-json-input'),
@@ -78,7 +89,9 @@ const elements = {
   studyStage: document.querySelector('#study-stage'),
   studyType: document.querySelector('#study-type'),
   studySource: document.querySelector('#study-source'),
+  studySpeak: document.querySelector('#study-speak'),
   studyQuestion: document.querySelector('#study-question'),
+  studySwipeHint: document.querySelector('#study-swipe-hint'),
   studyReveal: document.querySelector('#study-reveal'),
   studyAnswerWrap: document.querySelector('#study-answer-wrap'),
   studyAnswer: document.querySelector('#study-answer'),
@@ -90,14 +103,67 @@ const elements = {
   studyAgainUnmastered: document.querySelector('#study-again-unmastered'),
   studyFinish: document.querySelector('#study-finish'),
   studyClose: document.querySelector('#study-close'),
+  importPreviewOverlay: document.querySelector('#import-preview-overlay'),
+  importPreviewMeta: document.querySelector('#import-preview-meta'),
+  importPreviewText: document.querySelector('#import-preview-text'),
+  importPreviewConfirm: document.querySelector('#import-preview-confirm'),
+  importPreviewCancel: document.querySelector('#import-preview-cancel'),
+  importPreviewCancelX: document.querySelector('#import-preview-cancel-x'),
   toast: document.querySelector('#toast')
 };
 
 let toastTimer = null;
+let saveTimer = null;
+
+const TYPE_LABELS = { vocab: '单词卡', definition: '定义卡', qa: '问答卡', cloze: '填空卡' };
+
+function cardTypeLabel(type) {
+  return TYPE_LABELS[type] || '问答卡';
+}
+
+function currentDeckSnapshot() {
+  return {
+    name: '当前卡组',
+    sourceText: elements.sourceText.value,
+    cards: state.cards,
+    filter: state.filter,
+    studyMode: state.studyMode
+  };
+}
+
+async function persistDeckNow() {
+  window.clearTimeout(saveTimer);
+  saveTimer = null;
+  try { await saveCurrentDeck(currentDeckSnapshot()); } catch {}
+}
+
+function requestSave() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => { persistDeckNow(); }, 180);
+}
+
+async function hydrateDeck() {
+  try {
+    const deck = await loadCurrentDeck();
+    if (!deck) return;
+    state.cards = normalizeCardsForState(deck.cards);
+    state.filter = deck.filter || 'all';
+    state.studyMode = deck.studyMode || 'due';
+    elements.sourceText.value = deck.sourceText || '';
+    if (elements.studyMode) elements.studyMode.value = state.studyMode;
+    state.resultOpen = state.cards.length > 0;
+    state.resultMessage = state.cards.length
+      ? '已从本机恢复上次卡组（' + state.cards.length + ' 张）。'
+      : '问题和答案都可以直接改；数字、否定词和专业名词请重点核对。';
+    updateCharCount();
+    renderResults();
+    if (state.cards.length) showToast('已恢复上次卡组（' + state.cards.length + ' 张）');
+  } catch {}
+}
 
 function makeId(prefix) {
-  if (globalThis.crypto?.randomUUID) return `${prefix}-${globalThis.crypto.randomUUID()}`;
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  if (globalThis.crypto?.randomUUID) return prefix + '-' + globalThis.crypto.randomUUID();
+  return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
 }
 
 function compactLength(text) {
@@ -178,8 +244,11 @@ function clearSourceAndCards(showMessage) {
   state.resultMessage = '问题和答案都可以直接改；数字、否定词和专业名词请重点核对。';
   resetAiStatuses();
   renderResults();
-  if (showMessage) showToast('已清空当前资料和卡片');
+  clearCurrentDeck().catch(() => {});
+  if (showMessage) showToast('已清空当前资料、卡片和本机保存');
 }
+
+
 
 function fillSample(autoGenerate) {
   elements.sourceText.value = SAMPLE_NOTES;
@@ -187,6 +256,7 @@ function fillSample(autoGenerate) {
   setError('');
   elements.fileStatus.hidden = true;
   elements.fileStatus.classList.remove('is-error');
+  requestSave();
   if (autoGenerate) {
     generateLocalCards();
     return;
@@ -196,24 +266,42 @@ function fillSample(autoGenerate) {
   elements.sourceText.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+
+
 function normalizeCardsForState(cards) {
-  return (Array.isArray(cards) ? cards : []).map((card) => ({
-    id: card.id || makeId('card'),
-    type: card.type === 'cloze' ? 'cloze' : 'qa',
-    question: String(card.question || '').trim(),
-    answer: String(card.answer || '').trim(),
-    source: String(card.source || '手动添加').trim(),
-    known: Boolean(card.known)
-  })).filter((card) => card.question && card.answer);
+  return (Array.isArray(cards) ? cards : []).map((card) => {
+    const type = ZhikaCards.normalizeCardType ? ZhikaCards.normalizeCardType(card?.type) : (['vocab', 'qa', 'cloze', 'definition'].includes(card?.type) ? card.type : 'qa');
+    const question = String(card?.question || '').trim();
+    const answer = String(card?.answer || '').trim();
+    const base = {
+      id: card?.id || makeId(type),
+      type,
+      question,
+      answer,
+      source: String(card?.source || '手动添加').trim(),
+      known: Boolean(card?.known),
+      word: String(card?.word || (type === 'vocab' ? question : '')).trim(),
+      meaning: String(card?.meaning || (type === 'vocab' ? answer : '')).trim(),
+      phonetic: String(card?.phonetic || '').trim(),
+      example: String(card?.example || '').trim(),
+      reviews: Array.isArray(card?.reviews) ? card.reviews.slice(-200) : []
+    };
+    base.schedule = normalizeSchedule(card?.schedule, base, new Date());
+    return base;
+  }).filter((card) => card.question && card.answer);
 }
 
-function replaceCards(cards, message) {
+function replaceCards(cards, message, options = {}) {
   state.cards = normalizeCardsForState(cards);
-  state.filter = 'all';
+  state.filter = options.filter || 'all';
   state.resultOpen = true;
   state.resultMessage = message;
   renderResults();
+  requestSave();
 }
+
+
+
 function generateLocalCards(options) {
   const settings = options || {};
   const text = elements.sourceText.value.trim();
@@ -245,7 +333,7 @@ function generateLocalCards(options) {
 function autoSizeField(field) {
   if (!(field instanceof HTMLTextAreaElement)) return;
   field.style.height = 'auto';
-  const minimum = field.classList.contains('card-answer') ? 52 : 58;
+  const minimum = field.classList.contains('card-example') ? 40 : field.classList.contains('card-answer') ? 52 : 58;
   const height = Math.max(minimum, Math.min(field.scrollHeight, 190));
   field.style.height = `${height}px`;
   field.style.overflowY = field.scrollHeight > 190 ? 'auto' : 'hidden';
@@ -260,7 +348,9 @@ function updateFilterTabs() {
 }
 
 function filteredCards() {
+  if (state.filter === 'vocab') return state.cards.filter((card) => card.type === 'vocab');
   if (state.filter === 'qa') return state.cards.filter((card) => card.type === 'qa');
+  if (state.filter === 'definition') return state.cards.filter((card) => card.type === 'definition');
   if (state.filter === 'cloze') return state.cards.filter((card) => card.type === 'cloze');
   if (state.filter === 'known') return state.cards.filter((card) => card.known);
   return state.cards;
@@ -280,7 +370,7 @@ function renderCard(card, index) {
   cardIndex.textContent = `#${index + 1}`;
   const typeBadge = document.createElement('span');
   typeBadge.className = 'type-badge';
-  typeBadge.textContent = card.type === 'cloze' ? '填空卡' : '问答卡';
+  typeBadge.textContent = cardTypeLabel(card.type);
   title.append(cardIndex, typeBadge);
 
   const actions = document.createElement('div');
@@ -299,10 +389,17 @@ function renderCard(card, index) {
   actions.append(knownButton, deleteButton);
   head.append(title, actions);
 
+  const labels = {
+    vocab: ['正面 · 单词', '背面 · 释义'],
+    definition: ['正面 · 术语', '背面 · 定义'],
+    cloze: ['正面 · 挖空句（用 ____ 表示空格）', '背面 · 被挖空的关键词'],
+    qa: ['正面 · 问题', '背面 · 答案']
+  }[card.type] || ['正面 · 问题', '背面 · 答案'];
+
   const questionField = document.createElement('label');
   questionField.className = 'card-field';
   const questionLabel = document.createElement('span');
-  questionLabel.textContent = card.type === 'cloze' ? '正面 · 挖空句（用 ____ 表示空格）' : '正面 · 问题';
+  questionLabel.textContent = labels[0];
   const questionInput = document.createElement('textarea');
   questionInput.className = 'card-question';
   questionInput.value = card.question;
@@ -314,7 +411,7 @@ function renderCard(card, index) {
   const answerField = document.createElement('label');
   answerField.className = 'card-field';
   const answerLabel = document.createElement('span');
-  answerLabel.textContent = card.type === 'cloze' ? '背面 · 被挖空的关键词' : '背面 · 答案';
+  answerLabel.textContent = labels[1];
   const answerInput = document.createElement('textarea');
   answerInput.className = 'card-answer';
   answerInput.value = card.answer;
@@ -322,6 +419,37 @@ function renderCard(card, index) {
   answerInput.spellcheck = false;
   answerInput.setAttribute('aria-label', `第 ${index + 1} 张卡片的答案`);
   answerField.append(answerLabel, answerInput);
+
+  let extraFields = null;
+  let exampleInput = null;
+  if (card.type === 'vocab') {
+    extraFields = document.createElement('div');
+    extraFields.className = 'card-extra-fields';
+    const phoneticField = document.createElement('label');
+    phoneticField.className = 'card-extra-field';
+    const phoneticLabel = document.createElement('span');
+    phoneticLabel.textContent = '音标 / 读音';
+    const phoneticInput = document.createElement('input');
+    phoneticInput.className = 'card-phonetic';
+    phoneticInput.type = 'text';
+    phoneticInput.value = card.phonetic || '';
+    phoneticInput.placeholder = '/ˈvəʊkæb/';
+    phoneticInput.setAttribute('aria-label', `第 ${index + 1} 张单词卡的音标`);
+    phoneticField.append(phoneticLabel, phoneticInput);
+
+    const exampleField = document.createElement('label');
+    exampleField.className = 'card-extra-field';
+    const exampleLabel = document.createElement('span');
+    exampleLabel.textContent = '例句';
+    exampleInput = document.createElement('textarea');
+    exampleInput.className = 'card-example';
+    exampleInput.rows = 1;
+    exampleInput.value = card.example || '';
+    exampleInput.placeholder = '可选，例如：We reviewed the vocabulary every day.';
+    exampleInput.setAttribute('aria-label', `第 ${index + 1} 张单词卡的例句`);
+    exampleField.append(exampleLabel, exampleInput);
+    extraFields.append(phoneticField, exampleField);
+  }
 
   const foot = document.createElement('div');
   foot.className = 'card-foot';
@@ -331,7 +459,7 @@ function renderCard(card, index) {
   const typeSelect = document.createElement('select');
   typeSelect.className = 'card-type';
   typeSelect.setAttribute('aria-label', `第 ${index + 1} 张卡片的类型`);
-  [['qa', '问答卡'], ['cloze', '填空卡']].forEach(([value, label]) => {
+  [['vocab', '单词卡'], ['qa', '问答卡'], ['definition', '定义卡'], ['cloze', '填空卡']].forEach(([value, label]) => {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = label;
@@ -347,17 +475,22 @@ function renderCard(card, index) {
   source.append(sourceLabel, document.createTextNode(card.source));
   foot.append(typeField, source);
 
-  cardElement.append(head, questionField, answerField, foot);
+  cardElement.append(head, questionField, answerField);
+  if (extraFields) cardElement.append(extraFields);
+  cardElement.append(foot);
   window.requestAnimationFrame(() => {
     autoSizeField(questionInput);
     autoSizeField(answerInput);
+    if (exampleInput) autoSizeField(exampleInput);
   });
   return cardElement;
 }
 
 function renderResults() {
   const total = state.cards.length;
+  const vocab = state.cards.filter((card) => card.type === 'vocab').length;
   const qa = state.cards.filter((card) => card.type === 'qa').length;
+  const definition = state.cards.filter((card) => card.type === 'definition').length;
   const cloze = state.cards.filter((card) => card.type === 'cloze').length;
   const known = state.cards.filter((card) => card.known).length;
 
@@ -366,7 +499,9 @@ function renderResults() {
   elements.statCloze.textContent = cloze;
   elements.statKnown.textContent = known;
   elements.filterCountAll.textContent = total;
+  if (elements.filterCountVocab) elements.filterCountVocab.textContent = vocab;
   elements.filterCountQa.textContent = qa;
+  if (elements.filterCountDefinition) elements.filterCountDefinition.textContent = definition;
   elements.filterCountCloze.textContent = cloze;
   elements.filterCountKnown.textContent = known;
   elements.cardCountLabel.textContent = `${total} 张`;
@@ -391,8 +526,24 @@ function renderResults() {
 function updateExportControls() {
   const total = state.cards.length;
   const exportable = validCards();
-  const unmasteredCount = exportable.filter((card) => !card.known).length;
-  const scopeCount = elements.onlyUnmastered.checked ? unmasteredCount : exportable.length;
+  const counts = modeCounts(exportable, new Date());
+  const mode = elements.studyMode?.value || state.studyMode || 'due';
+  state.studyMode = mode;
+
+  if (elements.studyMode) {
+    const labels = {
+      due: `今日到期（${counts.due}）`,
+      wrong: `只复习错题（${counts.wrong}）`,
+      cram: `考试突击（${counts.cram}）`,
+      unmastered: `只复习未掌握（${counts.unmastered}）`
+    };
+    [...elements.studyMode.options].forEach((option) => {
+      if (labels[option.value]) option.textContent = labels[option.value];
+    });
+    elements.studyMode.value = mode;
+  }
+
+  const scopeCount = counts[mode] ?? exportable.length;
   elements.startStudy.disabled = scopeCount === 0;
   elements.copyText.disabled = exportable.length === 0;
   elements.downloadCsv.disabled = exportable.length === 0;
@@ -401,9 +552,9 @@ function updateExportControls() {
   } else if (exportable.length < total) {
     elements.exportNote.textContent = `共 ${total} 张卡片，有 ${total - exportable.length} 张还没填完整；导出和复习时会跳过空白卡片。`;
   } else {
-    elements.exportNote.textContent = `共 ${total} 张卡片，可直接导出 Anki CSV，或复制成纯文字问答清单。`;
+    elements.exportNote.textContent = '卡组会自动保存在当前浏览器；可以直接站内复习，也可以导出 Anki 导入包。';
   }
-  elements.downloadCsv.textContent = exportable.length ? `导出 Anki CSV（${exportable.length} 张）↓` : '导出 Anki CSV ↓';
+  elements.downloadCsv.textContent = exportable.length ? `导出 Anki 导入包（${exportable.length} 张）↓` : '导出 Anki 导入包 ↓';
 }
 
 function addManualCard() {
@@ -413,13 +564,20 @@ function addManualCard() {
     question: '',
     answer: '',
     source: '手动添加',
-    known: false
+    known: false,
+    word: '',
+    meaning: '',
+    phonetic: '',
+    example: '',
+    reviews: [],
+    schedule: normalizeSchedule(null, { known: false }, new Date())
   };
   state.cards.push(card);
   state.filter = 'all';
   state.resultOpen = true;
   state.resultMessage = '已添加一张空白卡片，请填写正面问题和背面答案。';
   renderResults();
+  requestSave();
   window.requestAnimationFrame(() => {
     const field = elements.cardGrid.querySelector(`[data-card-id="${card.id}"] .card-question`);
     if (field) {
@@ -436,12 +594,20 @@ function handleCardInput(event) {
   if (!card) return;
   if (event.target.classList.contains('card-question')) {
     card.question = event.target.value;
+    if (card.type === 'vocab') card.word = event.target.value;
     autoSizeField(event.target);
   } else if (event.target.classList.contains('card-answer')) {
     card.answer = event.target.value;
+    if (card.type === 'vocab') card.meaning = event.target.value;
+    autoSizeField(event.target);
+  } else if (event.target.classList.contains('card-phonetic')) {
+    card.phonetic = event.target.value;
+  } else if (event.target.classList.contains('card-example')) {
+    card.example = event.target.value;
     autoSizeField(event.target);
   }
   updateExportControls();
+  requestSave();
 }
 
 function handleCardChange(event) {
@@ -450,11 +616,16 @@ function handleCardChange(event) {
   const card = state.cards.find((item) => item.id === cardElement.dataset.cardId);
   if (!card) return;
   if (event.target.classList.contains('card-type')) {
-    card.type = event.target.value === 'cloze' ? 'cloze' : 'qa';
+    card.type = ZhikaCards.normalizeCardType ? ZhikaCards.normalizeCardType(event.target.value) : (event.target.value === 'cloze' ? 'cloze' : 'qa');
+    if (card.type === 'vocab') {
+      card.word = card.word || card.question;
+      card.meaning = card.meaning || card.answer;
+    }
     if (card.type === 'cloze' && !/_{2,}|（\s*）|\(\s*\)/.test(card.question)) {
       showToast('已切换为填空卡，请在正面用 ____ 标出要挖空的词');
     }
     renderResults();
+    requestSave();
   }
 }
 
@@ -468,39 +639,126 @@ function handleCardClick(event) {
   const card = state.cards[index];
   if (button.dataset.action === 'toggle-known') {
     card.known = !card.known;
+    const schedule = normalizeSchedule(card.schedule, card, new Date());
+    schedule.lastReviewed = new Date().toISOString();
+    if (card.known) {
+      schedule.lastResult = 'good';
+      schedule.interval = Math.max(3, schedule.interval || 0);
+      schedule.repetitions = Math.max(2, schedule.repetitions || 0);
+      schedule.due = dateKey(addDays(new Date(), schedule.interval));
+      schedule.ease = Math.max(2.5, schedule.ease || 2.5);
+    } else {
+      schedule.lastResult = 'again';
+      schedule.interval = 0;
+      schedule.repetitions = 0;
+      schedule.due = dateKey(new Date());
+    }
+    card.schedule = schedule;
     renderResults();
-    showToast(card.known ? '已标记为掌握' : '已改为未掌握');
+    requestSave();
+    showToast(card.known ? '已标记为掌握，并安排到 3 天后复习' : '已改为未掌握，今天会再次出现');
   } else if (button.dataset.action === 'delete') {
     state.cards.splice(index, 1);
     state.resultMessage = '卡片已删除，剩余内容仍可继续修改和导出。';
     renderResults();
+    requestSave();
     showToast('已删除这张卡片');
   }
 }
+
+function isWordListFile(file) {
+  const extension = String(file?.name || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+  return ['csv', 'tsv', 'xlsx', 'xls'].includes(extension);
+}
+
+function formatColumnMap(columns) {
+  if (!columns) return '未识别';
+  const names = { word: '单词', meaning: '释义', phonetic: '音标', example: '例句' };
+  const parts = [];
+  Object.entries(names).forEach(([key, label]) => {
+    if (columns[key] != null) parts.push(`${label}=第${columns[key] + 1}列`);
+  });
+  return parts.join('，') || '未识别';
+}
+
+function openImportPreview(pending) {
+  state.pendingImport = pending;
+  elements.importPreviewMeta.textContent = pending.meta;
+  elements.importPreviewText.textContent = pending.previewText || '（没有可预览的文本）';
+  elements.importPreviewConfirm.textContent = pending.cards.length
+    ? (pending.text ? '导入单词卡并放入文字' : `导入 ${pending.cards.length} 张单词卡`)
+    : '确认放入文本框';
+  elements.importPreviewOverlay.hidden = false;
+  document.body.style.overflow = 'hidden';
+  elements.importPreviewConfirm.focus({ preventScroll: true });
+}
+
+function closeImportPreview() {
+  elements.importPreviewOverlay.hidden = true;
+  document.body.style.overflow = '';
+  state.pendingImport = null;
+}
+
+function confirmImportPreview() {
+  const pending = state.pendingImport;
+  if (!pending) return;
+  if (pending.cards.length) {
+    if (pending.text) elements.sourceText.value = pending.text;
+    else elements.sourceText.value = '';
+    updateCharCount();
+    setError('');
+    replaceCards(pending.cards, `已导入 ${pending.cards.length} 张单词卡${pending.text ? '，并放入 ' + pending.textFiles + ' 份文字资料' : ''}。请检查单词、释义、音标和例句。`);
+    elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast(`已导入 ${pending.cards.length} 张单词卡`);
+  } else if (pending.text) {
+    elements.sourceText.value = pending.text;
+    updateCharCount();
+    setError('');
+    requestSave();
+    showToast('文字已放入文本框，确认无误后点“生成复习卡片”');
+    elements.sourceText.focus();
+    elements.sourceText.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  closeImportPreview();
+}
+
 async function handleFiles(fileList) {
   const files = [...(fileList || [])];
   if (!files.length) return;
-  if (elements.sourceText.value.trim() && !window.confirm('读取文件会替换文本框里的现有内容，继续吗？')) {
-    elements.sourceFile.value = '';
-    return;
-  }
-
   const accepted = files.slice(0, 3);
   const skipped = files.length > 3;
   elements.fileStatus.hidden = false;
   elements.fileStatus.classList.remove('is-error');
-  elements.fileStatus.textContent = `正在本机读取 ${accepted.length} 个文件，请稍候……`;
+  elements.fileStatus.textContent = `正在本机读取并识别编码，请稍候……`;
   elements.dropZone.setAttribute('aria-busy', 'true');
 
-  const texts = [];
-  const loaded = [];
+  const wordCards = [];
+  const textParts = [];
+  const metaParts = [];
+  const previewBlocks = [];
   const errors = [];
+  let textFiles = 0;
+  let wordFiles = 0;
+
   for (const file of accepted) {
     try {
-      const result = await extractDocument(file);
-      texts.push(result.text);
-      const pageInfo = result.pageCount ? `，${result.pageCount} 页` : '';
-      loaded.push(`${file.name}（${result.kind}${pageInfo}，约 ${compactLength(result.text).toLocaleString('zh-CN')} 字）`);
+      if (isWordListFile(file)) {
+        const parsed = await parseWordListFile(file);
+        if (!parsed.cards.length) throw new Error('没有识别出“单词 + 释义”两列。请保留表头，或保证第 1 列是单词、第 2 列是释义。');
+        wordFiles += 1;
+        wordCards.push(...parsed.cards);
+        metaParts.push(`${file.name}：${parsed.kind}，${parsed.encoding}，识别 ${parsed.cards.length} 条`);
+        const previewLines = parsed.preview.map((row) => `${row.word} | ${row.meaning}${row.phonetic ? ' | ' + row.phonetic : ''}${row.example ? ' | ' + row.example : ''}`);
+        previewBlocks.push(`[词表] ${file.name}\n列映射：${formatColumnMap(parsed.columns)}\n${previewLines.join('\n')}`);
+      } else {
+        const result = await extractDocument(file);
+        textFiles += 1;
+        textParts.push(result.text);
+        const encoding = result.encoding || (result.kind === 'PDF' ? 'PDF 文本层' : '已提取文字');
+        metaParts.push(`${file.name}：${result.kind}${result.pageCount ? '，' + result.pageCount + ' 页' : ''}，${encoding}，约 ${compactLength(result.text).toLocaleString('zh-CN')} 字`);
+        const preview = result.text.slice(0, 1800) + (result.text.length > 1800 ? '\n…' : '');
+        previewBlocks.push(`[文本] ${file.name}\n${preview}`);
+      }
     } catch (error) {
       errors.push(`${file.name}：${error.message}`);
     }
@@ -509,19 +767,19 @@ async function handleFiles(fileList) {
   elements.dropZone.removeAttribute('aria-busy');
   elements.sourceFile.value = '';
 
-  if (texts.length) {
-    elements.sourceText.value = texts.join('\n\n');
-    updateCharCount();
-    setError('');
-    const skippedText = skipped ? ' 一次最多读取 3 个文件，其余已忽略。' : '';
-    elements.fileStatus.classList.toggle('is-error', errors.length > 0);
-    elements.fileStatus.textContent = `已读取：${loaded.join('；')}。${skippedText}${errors.length ? ` 失败：${errors.join('；')}` : ''}`;
-    showToast(`已读取 ${texts.length} 个文件，文字已放进文本框`);
-  } else {
+  if (!wordCards.length && !textParts.length) {
     elements.fileStatus.classList.add('is-error');
     elements.fileStatus.textContent = `没有读取成功：${errors.join('；')}`;
     showToast('文件没有读取成功');
+    return;
   }
+
+  const text = textParts.join('\n\n');
+  const meta = `${metaParts.join('；')}${skipped ? '；一次最多读取 3 个文件，其余已忽略' : ''}${errors.length ? '；失败：' + errors.join('；') : ''}`;
+  const previewText = previewBlocks.join('\n\n────────────────\n\n') + (errors.length ? '\n\n[读取失败]\n' + errors.join('\n') : '');
+  elements.fileStatus.classList.toggle('is-error', errors.length > 0);
+  elements.fileStatus.textContent = `预览待确认：${meta}`;
+  openImportPreview({ cards: wordCards, text, previewText, meta, textFiles, wordFiles });
 }
 
 function shuffle(items) {
@@ -549,16 +807,28 @@ function renderStudyQuestion(card) {
     });
     return;
   }
+  if (card.type === 'vocab') {
+    const word = document.createElement('span');
+    word.textContent = card.word || card.question;
+    elements.studyQuestion.append(word);
+    if (card.phonetic) {
+      const phonetic = document.createElement('small');
+      phonetic.className = 'study-phonetic';
+      phonetic.textContent = card.phonetic;
+      elements.studyQuestion.append(phonetic);
+    }
+    return;
+  }
   elements.studyQuestion.textContent = card.question;
 }
 
-function openStudyWithPool(pool) {
+function openStudyWithPool(pool, mode) {
   const queue = shuffle(pool);
   if (!queue.length) {
-    showToast('没有可复习的卡片。可以先取消勾选“只复习未掌握”，或添加新卡片');
+    showToast('没有可复习的卡片。可以切换“复习范围”或添加新卡片');
     return;
   }
-  state.study = { queue, index: 0, revealed: false, results: [] };
+  state.study = { queue, index: 0, revealed: false, results: [], mode: mode || state.studyMode || 'due' };
   elements.studyOverlay.hidden = false;
   document.body.style.overflow = 'hidden';
   elements.studyStage.hidden = false;
@@ -567,16 +837,25 @@ function openStudyWithPool(pool) {
 }
 
 function startStudy() {
-  const available = validCards();
-  const pool = elements.onlyUnmastered.checked
-    ? available.filter((card) => !card.known)
-    : available;
-  openStudyWithPool(pool);
+  const mode = elements.studyMode?.value || state.studyMode || 'due';
+  state.studyMode = mode;
+  const pool = cardsForMode(validCards(), mode, new Date());
+  if (!pool.length) {
+    const messages = {
+      due: '今天没有到期卡片。可以切换为“考试突击”或“只复习未掌握”。',
+      wrong: '目前没有标记为“还没记住”的错题。',
+      cram: '还没有可复习的完整卡片。',
+      unmastered: '所有卡片都已经掌握，没有未掌握卡片。'
+    };
+    showToast(messages[mode] || '没有可复习的卡片');
+    return;
+  }
+  openStudyWithPool(pool, mode);
 }
 
 function renderStudy() {
   if (!state.study) return;
-  const { queue, index } = state.study;
+  const { queue, index, mode } = state.study;
   if (index >= queue.length) {
     const remembered = state.study.results.filter(Boolean).length;
     const total = state.study.results.length;
@@ -584,10 +863,12 @@ function renderStudy() {
     elements.studyProgressFill.style.width = '100%';
     elements.studyStage.hidden = true;
     elements.studyComplete.hidden = false;
-    elements.studySummary.textContent = `本轮复习 ${total} 张，记住了 ${remembered} 张，还需巩固 ${total - remembered} 张。`;
+    const modeLabel = { due: '今日到期', wrong: '错题复习', cram: '考试突击', unmastered: '未掌握复习' }[mode] || '复习';
+    elements.studySummary.textContent = `${modeLabel}完成：本轮 ${total} 张，记住了 ${remembered} 张，还需巩固 ${total - remembered} 张。`;
     const unmastered = state.cards.filter((card) => !card.known).length;
     elements.studyAgainUnmastered.disabled = unmastered === 0;
     elements.studyAgainUnmastered.textContent = unmastered ? `再复习未掌握（${unmastered}）` : '没有未掌握卡片';
+    persistDeckNow();
     elements.studyFinish.focus({ preventScroll: true });
     return;
   }
@@ -598,12 +879,19 @@ function renderStudy() {
   elements.studyProgress.textContent = `${index + 1} / ${queue.length}`;
   elements.studyProgressFill.style.width = `${(index / queue.length) * 100}%`;
   elements.studyStage.classList.toggle('is-cloze', card.type === 'cloze');
-  elements.studyType.textContent = card.type === 'cloze' ? '填空卡' : '问答卡';
-  elements.studySource.textContent = card.source.length > 46 ? `${card.source.slice(0, 46)}…` : card.source;
-  elements.studyAnswer.textContent = card.answer;
+  elements.studyStage.classList.toggle('is-vocab', card.type === 'vocab');
+  elements.studyStage.classList.toggle('is-definition', card.type === 'definition');
+  elements.studyType.textContent = cardTypeLabel(card.type);
+  const sourceText = card.type === 'vocab' && card.phonetic ? `${card.phonetic} · ${card.source}` : card.source;
+  elements.studySource.textContent = sourceText.length > 52 ? `${sourceText.slice(0, 52)}…` : sourceText;
+  const shouldShowSpeak = card.type === 'vocab' || /^[A-Za-z][A-Za-z\s'-]*$/.test(String(card.word || card.question).trim());
+  elements.studySpeak.hidden = !shouldShowSpeak;
+  elements.studyAnswer.textContent = card.type === 'vocab' && card.example ? `${card.answer}\n例：${card.example}` : card.answer;
   elements.studySourceFull.textContent = `原文依据：${card.source}`;
   elements.studyAnswerWrap.hidden = true;
   elements.studyReveal.hidden = false;
+  elements.studySwipeHint.hidden = false;
+  elements.studySwipeHint.textContent = '点卡片翻面 · 会了右滑，不会左滑';
   renderStudyQuestion(card);
   state.study.revealed = false;
   elements.studyReveal.focus({ preventScroll: true });
@@ -614,24 +902,30 @@ function revealStudyAnswer() {
   state.study.revealed = true;
   elements.studyAnswerWrap.hidden = false;
   elements.studyReveal.hidden = true;
+  elements.studySwipeHint.textContent = '左滑：还没记住 · 右滑：记住了 · 也可以点下方按钮';
   elements.studyKnown.focus({ preventScroll: true });
 }
 
 function rateStudyCard(remembered) {
   if (!state.study || !state.study.revealed) return;
   const card = state.study.queue[state.study.index];
+  const graded = gradeCard(card, remembered, new Date(), { mode: state.study.mode });
+  card.schedule = graded.schedule;
+  card.reviews = graded.reviews;
   card.known = Boolean(remembered);
   state.study.results.push(Boolean(remembered));
   state.study.index += 1;
   state.study.revealed = false;
   renderResults();
   renderStudy();
+  requestSave();
 }
 
 function closeStudy() {
   elements.studyOverlay.hidden = true;
   document.body.style.overflow = '';
   state.study = null;
+  persistDeckNow();
   renderResults();
   if (!elements.startStudy.disabled) elements.startStudy.focus({ preventScroll: true });
 }
@@ -642,12 +936,34 @@ function retryUnmastered() {
     showToast('所有卡片都已经掌握，没有需要重刷的卡片了');
     return;
   }
-  openStudyWithPool(pool);
+  openStudyWithPool(pool, 'unmastered');
 }
-function dateStamp() {
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+
+function speakStudyCard() {
+  if (!state.study) return;
+  const card = state.study.queue[state.study.index];
+  const text = String(card?.word || card?.question || '').trim();
+  if (!text) return;
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    showToast('当前浏览器不支持朗读，请换用 Chrome、Edge 或 Safari 试试');
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = /[A-Za-z]/.test(text) ? 'en-US' : 'zh-CN';
+  utterance.rate = 0.9;
+  window.speechSynthesis.speak(utterance);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 function downloadCsv() {
@@ -656,19 +972,12 @@ function downloadCsv() {
     showToast('还没有填完整的卡片可以导出');
     return;
   }
-  const csv = ZhikaCards.exportAnkiCsv(exportable);
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `知卡_Anki卡片_${dateStamp()}.csv`;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-  state.resultMessage = `已下载 Anki CSV（${exportable.length} 张）。导入步骤可以点下方“导出后怎么导入 Anki？”查看。`;
+  const bytes = buildAnkiPackageZip(exportable);
+  const blob = new Blob([bytes], { type: 'application/zip' });
+  downloadBlob(blob, `知卡_Anki导入包_${dateStamp()}.zip`);
+  state.resultMessage = `已导出 Anki 导入包（${exportable.length} 张）。解压后按“导入说明.txt”操作；普通复习直接留在站内即可。`;
   renderResults();
-  showToast(`已导出 ${exportable.length} 张卡片`);
+  showToast(`已导出 Anki 导入包（${exportable.length} 张）`);
 }
 
 async function copyQaText() {
@@ -685,6 +994,41 @@ async function copyQaText() {
     window.setTimeout(() => { elements.copyText.textContent = original; }, 1800);
   } catch {
     showToast('浏览器没有允许复制，请检查权限后重试');
+  }
+}
+
+function exportBackupFile() {
+  if (!state.cards.length && !elements.sourceText.value.trim()) {
+    showToast('当前没有可备份的卡组内容');
+    return;
+  }
+  const json = createBackup(currentDeckSnapshot());
+  downloadBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), `知卡_卡组备份_${dateStamp()}.json`);
+  showToast(`已导出备份（${state.cards.length} 张卡片）`);
+}
+
+async function handleBackupFile(file) {
+  if (!file) return;
+  try {
+    const deck = parseBackup(await file.text());
+    state.cards = normalizeCardsForState(deck.cards);
+    state.filter = deck.filter || 'all';
+    state.studyMode = deck.studyMode || 'due';
+    elements.sourceText.value = deck.sourceText || '';
+    if (elements.studyMode) elements.studyMode.value = state.studyMode;
+    state.resultOpen = state.cards.length > 0;
+    state.resultMessage = state.cards.length
+      ? `已从备份恢复 ${state.cards.length} 张卡片，复习记录也已恢复。`
+      : '备份里没有卡片，已恢复文字内容。';
+    updateCharCount();
+    renderResults();
+    await persistDeckNow();
+    showToast(`已恢复备份（${state.cards.length} 张卡片）`);
+    if (state.cards.length) elements.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (error) {
+    showToast(`备份导入失败：${error.message}`);
+  } finally {
+    elements.backupFile.value = '';
   }
 }
 
@@ -854,6 +1198,7 @@ elements.clearSourceButton.addEventListener('click', () => {
 elements.sourceText.addEventListener('input', () => {
   updateCharCount();
   if (!elements.sourceError.hidden) setError('');
+  requestSave();
 });
 elements.sourceText.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -897,7 +1242,14 @@ elements.filterTabs.forEach((tab) => {
     renderResults();
   });
 });
-elements.onlyUnmastered.addEventListener('change', renderResults);
+if (elements.studyMode) {
+  elements.studyMode.value = state.studyMode;
+  elements.studyMode.addEventListener('change', () => {
+    state.studyMode = elements.studyMode.value;
+    renderResults();
+    requestSave();
+  });
+}
 elements.addCard.addEventListener('click', addManualCard);
 elements.emptyAddCard.addEventListener('click', addManualCard);
 elements.cardGrid.addEventListener('input', handleCardInput);
@@ -906,6 +1258,15 @@ elements.cardGrid.addEventListener('click', handleCardClick);
 elements.startStudy.addEventListener('click', startStudy);
 elements.copyText.addEventListener('click', copyQaText);
 elements.downloadCsv.addEventListener('click', downloadCsv);
+elements.exportBackup.addEventListener('click', exportBackupFile);
+elements.importBackup.addEventListener('click', () => elements.backupFile.click());
+elements.backupFile.addEventListener('change', (event) => handleBackupFile(event.target.files?.[0]));
+elements.importPreviewConfirm.addEventListener('click', confirmImportPreview);
+elements.importPreviewCancel.addEventListener('click', closeImportPreview);
+elements.importPreviewCancelX.addEventListener('click', closeImportPreview);
+elements.importPreviewOverlay.addEventListener('click', (event) => {
+  if (event.target === elements.importPreviewOverlay) closeImportPreview();
+});
 
 elements.copyAiPrompt.addEventListener('click', copyAiPrompt);
 elements.importAiJson.addEventListener('click', importAiJson);
@@ -926,8 +1287,34 @@ elements.studyAgainUnmastered.addEventListener('click', retryUnmastered);
 elements.studyOverlay.addEventListener('click', (event) => {
   if (event.target === elements.studyOverlay) closeStudy();
 });
+elements.studySpeak.addEventListener('click', speakStudyCard);
+elements.studyStage.addEventListener('click', (event) => {
+  if (!state.study || state.study.revealed) return;
+  if (event.target.closest('button, a, input, textarea, select')) return;
+  revealStudyAnswer();
+});
+let studySwipeStart = null;
+elements.studyStage.addEventListener('pointerdown', (event) => {
+  if (event.target.closest('button, a, input, textarea, select')) return;
+  studySwipeStart = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+});
+elements.studyStage.addEventListener('pointerup', (event) => {
+  if (!studySwipeStart || event.pointerId !== studySwipeStart.pointerId) return;
+  const dx = event.clientX - studySwipeStart.x;
+  const dy = event.clientY - studySwipeStart.y;
+  studySwipeStart = null;
+  if (!state.study || !state.study.revealed) return;
+  if (Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    rateStudyCard(dx > 0);
+  }
+});
+elements.studyStage.addEventListener('pointercancel', () => { studySwipeStart = null; });
 
 document.addEventListener('keydown', (event) => {
+  if (!elements.importPreviewOverlay.hidden) {
+    if (event.key === 'Escape') { event.preventDefault(); closeImportPreview(); }
+    return;
+  }
   if (elements.studyOverlay.hidden || !state.study) return;
   if (event.key === 'Escape') {
     event.preventDefault();
@@ -952,5 +1339,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+if (elements.studyMode) elements.studyMode.value = state.studyMode;
 updateCharCount();
 renderResults();
+hydrateDeck();

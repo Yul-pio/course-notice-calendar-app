@@ -20,6 +20,8 @@
   const unmatchedList = document.querySelector('#unmatched-list');
   const downloadButton = document.querySelector('#download-button');
   const reminderSelect = document.querySelector('#reminder-select');
+  const noticeDateInput = document.querySelector('#notice-date');
+  const semesterStartInput = document.querySelector('#semester-start');
   const downloadSuccess = document.querySelector('#download-success');
   const downloadDetail = document.querySelector('#download-detail');
   const importGuide = document.querySelector('#import-guide');
@@ -47,6 +49,7 @@
 
   const sampleNotice = buildSampleNotice();
   let events = [];
+  let ignoredDates = [];
 
   function hideDownloadFeedback() {
     if (downloadSuccess) downloadSuccess.hidden = true;
@@ -171,11 +174,14 @@
 
   function updateRowState(row, event) {
     const past = isPastEvent(event, new Date());
+    const needsReview = Boolean(event.needsReview) || !eventIsValid(event);
     const state = row.querySelector('.event-state');
     row.classList.toggle('is-edited', Boolean(event.edited) && !past);
     row.classList.toggle('is-past', past);
+    row.classList.toggle('needs-review', needsReview && !event.edited && !past);
+    row.classList.toggle('is-confident', !needsReview && !event.edited && !past);
     if (state) {
-      state.textContent = past ? '日期已过，请核对' : event.edited ? '已手动校正' : '请核对';
+      state.textContent = past ? '日期已过，请核对' : event.edited ? '已手动校正' : needsReview ? '请核对' : '已识别';
     }
   }
 
@@ -186,6 +192,7 @@
     if (edited) parts.push(`${edited} 项已手动校正`);
     if (valid !== events.length) parts.push(`${events.length - valid} 项还需补全`);
     if (!edited && valid === events.length) parts.push('每个字段都可以直接修改');
+    if (ignoredDates.length) parts.push('已自动排除 ' + ignoredDates.length + ' 个发布日');
     if (resultStatus) resultStatus.textContent = parts.join(' · ');
     eventCount.textContent = `${events.length} 项`;
     downloadButton.disabled = valid === 0;
@@ -294,8 +301,11 @@
       return;
     }
     input.removeAttribute('aria-invalid');
-    const result = parseNotice(input.value, new Date());
+    const noticeDate = noticeDateInput?.value || toDateInput(new Date());
+    const semesterStart = semesterStartInput?.value || null;
+    const result = parseNotice(input.value, new Date(), { noticeDate, semesterStart });
     events = result.parsed.map((event) => ({ ...event, edited: false }));
+    ignoredDates = result.ignored || [];
     renderEvents();
     showUnmatched(result.unmatched);
     resultPanel.hidden = false;
@@ -315,6 +325,11 @@
   input.addEventListener('input', () => {
     input.removeAttribute('aria-invalid');
   });
+  if (noticeDateInput) {
+    noticeDateInput.value = toDateInput(new Date());
+    noticeDateInput.addEventListener('change', hideDownloadFeedback);
+  }
+  if (semesterStartInput) semesterStartInput.addEventListener('change', hideDownloadFeedback);
 
   document.querySelector('#add-button').addEventListener('click', () => {
     events.push({

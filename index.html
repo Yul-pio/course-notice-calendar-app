@@ -51,6 +51,15 @@
           <div><span class="step">01</span><h2>粘贴班群或教务通知</h2></div>
           <button class="text-button demo-text-button" id="sample-button" type="button">运行示例 <span aria-hidden="true">→</span></button>
         </div>
+        <div class="notice-context-row" aria-label="日期换算设置">
+          <label class="notice-context-field" for="notice-date">通知发布日期
+            <input id="notice-date" type="date">
+          </label>
+          <label class="notice-context-field" for="semester-start">第 1 周周一（换算教学周时填写）
+            <input id="semester-start" type="date">
+          </label>
+          <span class="notice-context-hint">“明天 / 下周五 / 第 16 周周五”会按这两个日期换算。</span>
+        </div>
         <label class="sr-only" for="notice-input">课程通知文字</label>
         <textarea id="notice-input" placeholder="例如：&#10;6月12日 23:59 前提交实验报告&#10;下周五下午2点：英语口语测验&#10;明天 9:00 交小组作业" spellcheck="false"></textarea>
         <div class="input-footer">
