@@ -118,3 +118,50 @@ test('AI 返回和类型归一化支持单词卡与定义卡', () => {
   assert.equal(zhika.normalizeCardType('单词'), 'vocab');
   assert.equal(zhika.normalizeCardType('填空'), 'cloze');
 });
+
+test('装饰符号作为分界，不会进入卡片；截图中的错题不再出现', () => {
+  const notes = [
+    '核心内容\u2612活的灵魂：实事求是、群众路线、独立自主',
+    '\u2612核心道路：农村包围城市、武装夺取政权',
+    '\u2612确立会议\u26121945年\u2612中共七大：确立为党的指导思想、写入党章',
+    '\u2612二、邓小平理论\u2612发展过程\u26121978\u2612十一届三中全会开启改革开放。'
+  ].join('');
+  const cards = zhika.generateLocalCards(notes, { maxCards: 30 });
+
+  assert.deepEqual(cards.slice(0, 3).map((card) => card.type), ['qa', 'qa', 'qa']);
+  assert.equal(cards[0].question, '“活的灵魂”包括哪些内容？');
+  assert.equal(cards[0].answer, '实事求是、群众路线、独立自主');
+  assert.equal(cards[1].question, '“核心道路”包括哪些内容？');
+  for (const card of cards) {
+    assert.doesNotMatch(`${card.question}\n${card.answer}\n${card.source}`, /[\u25a0-\u25ff\u2600-\u27bf\u2612]/);
+    assert.ok(!card.question.includes('实事求”是什么'));
+    assert.ok(!card.answer.startsWith('、'));
+  }
+});
+
+test('“实事求是”等固定词中的“是”不会被当成定义系词', () => {
+  const cards = zhika.generateLocalCards('实事求是是党的思想路线的核心。', { maxCards: 10 });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].type, 'definition');
+  assert.equal(cards[0].question, '“实事求是”是什么？');
+  assert.equal(cards[0].answer, '党的思想路线的核心');
+
+  const broken = zhika.generateLocalCards('实事求是是核心，群众路线是根本。', { maxCards: 10 });
+  assert.ok(broken.every((card) => !card.answer.includes('群众路线')));
+});
+
+test('填空只挖完整关键词，不把“理论成熟”挖成“理论成”', () => {
+  const cards = zhika.generateLocalCards('1992年南方谈话理论成熟。马克思主义中国化的理论成果。', { maxCards: 10 });
+  assert.ok(cards.some((card) => card.type === 'cloze' && card.answer === '1992年'));
+  assert.ok(cards.every((card) => card.answer !== '理论成'));
+
+  const screenshot = zhika.generateLocalCards('1992\u25a1南方谈话理论成熟。马克思主义中国化的理论成果。', { maxCards: 10 });
+  assert.ok(screenshot.every((card) => !card.question.includes('理论成') && card.answer !== '理论成'));
+  assert.ok(screenshot.every((card) => !card.answer.includes('熟')));
+});
+
+test('缺失分句标点的粘连长段不会生成超长填空题', () => {
+  const runOn = '核心内容活的灵魂：实事求是、群众路线、独立自主核心道路：农村包围城市、武装夺取政权确立会议1945年中共七大：确立为党的指导思想、写入党章二、邓小平理论发展过程1978十一届三中全会开启改革开放。';
+  const cards = zhika.generateLocalCards(runOn, { maxCards: 30 });
+  assert.ok(cards.every((card) => card.type !== 'cloze'));
+});

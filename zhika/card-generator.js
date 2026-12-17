@@ -14,6 +14,8 @@
   ]);
 
   const CARD_TYPES = new Set(['vocab', 'qa', 'cloze', 'definition']);
+  const DECORATIVE_SYMBOL_RE = /[\u25a0-\u25ff\u2600-\u27bf\u2b00-\u2bff\ue000-\uf8ff\ufffd\ufe0f\u20e3\p{Extended_Pictographic}]/gu;
+  let zhWordSegmenter = null;
 
   function normalizeCardType(value) {
     const raw = String(value || '').trim().toLowerCase();
@@ -28,6 +30,7 @@
   function normalizeText(value) {
     return String(value == null ? '' : value)
       .replace(/\r\n?/g, '\n')
+      .replace(DECORATIVE_SYMBOL_RE, '\n')
       .replace(/[\u00a0\u3000]/g, ' ')
       .replace(/[\u200b-\u200d\ufeff]/g, '')
       .replace(/([\u3400-\u9fff])[ \t]+(?=[\u3400-\u9fff])/g, '$1')
@@ -101,13 +104,30 @@
     return `${prefix}-${index + 1}-${stableHash(`${question}|${answer}`)}`;
   }
 
+  function findStandaloneCopula(sentence) {
+    if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return -1;
+    if (!zhWordSegmenter) {
+      try {
+        zhWordSegmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+      } catch {
+        return -1;
+      }
+    }
+    for (const part of zhWordSegmenter.segment(sentence)) {
+      if (part.segment === '是' && part.isWordLike !== false) return part.index;
+    }
+    return -1;
+  }
+
   function isBadSubject(subject) {
     const clean = stripTerminalPunctuation(subject).replace(/^[“”"'《》【】\[\]（）()]+|[“”"'《》【】\[\]（）()]+$/g, '').trim();
     if (clean.length < 2 || clean.length > 30) return true;
     if (STOP_SUBJECTS.test(clean)) return true;
-    if (/[，,。！？!?；;]/.test(clean)) return true;
+    if (/[，,。！？!?；;：:、/\\|｜]/.test(clean)) return true;
+    if (/[\u25a0-\u25ff\u2600-\u27bf\ue000-\uf8ff\ufffd]/.test(clean)) return true;
     if (/^(?:所谓|什么|哪|谁|是否|如何|为什么|怎么)/.test(clean)) return true;
     if (/(?:指出|表明|说明|认为|显示|发现)/.test(clean)) return true;
+    if (/(?:就|也|都|还|才|只|不|没|最|很|更|可|能|会|要|应|应该)$/.test(clean)) return true;
     return false;
   }
 
@@ -171,6 +191,15 @@
       }
     }
 
+    const colonList = body.match(/^([^：:，,。；;！？!?]{2,24})[：:]\s*([^：:]{4,160})$/);
+    if (colonList && !isBadSubject(colonList[1]) && /[、，,]|以及|和/.test(colonList[2])) {
+      const subject = stripTerminalPunctuation(colonList[1]);
+      const details = stripTerminalPunctuation(colonList[2]).replace(/^[：:]\s*/, '');
+      if (details.length >= 4) {
+        return buildCard('qa', `“${subject}”包括哪些内容？`, details, sentence, index, prefix);
+      }
+    }
+
     const definitionMatch = body.match(/^(.{2,30}?)(是指|指的是|被定义为|定义为|意思是|就是)(.{4,160})$/);
     if (definitionMatch && !isBadSubject(definitionMatch[1])) {
       const subject = stripTerminalPunctuation(definitionMatch[1]);
@@ -226,39 +255,19 @@
       return buildCard('qa', `“${stripTerminalPunctuation(compareMatch[1])}”相比“${stripTerminalPunctuation(compareMatch[2])}”怎么样？`, relation, sentence, index, prefix);
     }
 
-    const plainDefinition = body.match(/^(.{2,26}?)是(.{4,160})$/);
-    if (plainDefinition && !isBadSubject(plainDefinition[1]) && !/^.*(?:是否|是不是|还是|只是|但是|可是|而是)/.test(body)) {
-      const subject = stripTerminalPunctuation(plainDefinition[1]);
-      const meaning = stripTerminalPunctuation(plainDefinition[2]).replace(/^[：:]\s*/, '');
-      if (meaning.length >= 4 && !/^(?:因为|由于|为了|通过|由|在|对|向|把|将|被)/.test(meaning)) {
+    const copulaIndex = findStandaloneCopula(body);
+    if (copulaIndex >= 2) {
+      const subject = stripTerminalPunctuation(body.slice(0, copulaIndex));
+      const rawMeaning = body.slice(copulaIndex + 1).trim();
+      const meaning = stripTerminalPunctuation(rawMeaning).replace(/^[：:]\s*/, '');
+      if (!isBadSubject(subject) && !/[，,；;]/.test(rawMeaning) && !/^[，,。、；;：:！？!?]/.test(rawMeaning) && meaning.length >= 4 && meaning.length <= 160 && !/^(?:因为|由于|为了|通过|由|在|对|向|把|将|被|如果|虽然|但是|可是|而且|并且|或者|还是)/.test(meaning)) {
         return buildCard('definition', `“${subject}”是什么？`, meaning, sentence, index, prefix);
       }
     }
 
     return null;
   }
-  function collectRepeatedTerms(sentences) {
-    const counts = new Map();
-    const sample = sentences.slice(0, 180).join(' ').slice(0, 36000);
-    const runs = sample.match(/[\u3400-\u9fff]{3,32}/g) || [];
-    for (const run of runs) {
-      const maxLength = Math.min(8, run.length);
-      for (let length = 3; length <= maxLength; length += 1) {
-        for (let start = 0; start <= run.length - length; start += 1) {
-          const term = run.slice(start, start + length);
-          if (STOP_TERMS.has(term)) continue;
-          counts.set(term, (counts.get(term) || 0) + 1);
-        }
-      }
-    }
-    return [...counts.entries()]
-      .filter(([term, count]) => count >= 2 && term.length >= 3)
-      .sort((a, b) => (b[1] * 3 + b[0].length * 2) - (a[1] * 3 + a[0].length * 2))
-      .slice(0, 30)
-      .map(([term]) => term);
-  }
-
-  function clozeCandidates(sentence, repeatedTerms) {
+  function clozeCandidates(sentence) {
     const candidates = [];
     const add = (value) => {
       const clean = stripTerminalPunctuation(value).replace(/^[：:，,\s]+|[：:，,\s]+$/g, '').trim();
@@ -288,15 +297,11 @@
       if (!/^(?:the|and|for|with|from|that|this|are|was|were|have|has|its|into|not|but)$/i.test(term)) add(term);
     });
 
-    for (const term of repeatedTerms) {
-      if (sentence.includes(term)) add(term);
-    }
-
     return candidates;
   }
 
-  function makeCloze(sentence, index, prefix, repeatedTerms) {
-    const candidates = clozeCandidates(sentence, repeatedTerms);
+  function makeCloze(sentence, index, prefix) {
+    const candidates = clozeCandidates(sentence);
     for (const candidate of candidates) {
       const position = sentence.indexOf(candidate);
       if (position < 0) continue;
@@ -305,6 +310,7 @@
         .replace(/\s+/g, ' ')
         .trim();
       if (!question.includes('____') || question.replace(/____/g, '').replace(/[。！？!?；;，,\s]/g, '').length < 3) continue;
+      if (question.replace(/____/g, '').replace(/\s/g, '').length > 80) continue;
       return buildCard('cloze', question, candidate, sentence, index, prefix);
     }
     return null;
@@ -319,7 +325,6 @@
     const prefix = settings.prefix || 'local';
     const sentences = splitSentences(normalized);
     if (!sentences.length) return [];
-    const repeatedTerms = collectRepeatedTerms(sentences);
     const cards = [];
     const seen = new Set();
 
@@ -327,7 +332,7 @@
       const sentence = sentences[index];
       let card = cardFromSentence(sentence, cards.length, prefix);
       if (!card && settings.includeCloze !== false) {
-        card = makeCloze(sentence, cards.length, prefix, repeatedTerms);
+        card = makeCloze(sentence, cards.length, prefix);
       }
       if (!card) continue;
       const signature = `${card.type}|${card.question.replace(/\s/g, '').toLowerCase()}|${card.answer.replace(/\s/g, '').toLowerCase()}`;
