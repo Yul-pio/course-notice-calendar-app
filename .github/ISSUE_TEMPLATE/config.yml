@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用教程
+    url: https://yul-pio.github.io/course-notice-calendar-app/guide.html
+    about: 先查看通知、课表、知卡、作业体检和手机日历导入教程
+  - name: 安全与隐私问题
+    url: https://github.com/yul-pio/course-notice-calendar-app/security/policy
+    about: 请不要在公开 Issue 中粘贴 API Key 或个人敏感资料

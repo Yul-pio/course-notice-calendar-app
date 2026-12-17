@@ -1,0 +1,58 @@
+name: 问题反馈
+description: 报告解析错误、页面异常、导出失败或兼容性问题
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请不要在 Issue 中粘贴真实姓名、学号、班级名单、未公开课件或 API Key；通知和课表请先脱敏。
+  - type: dropdown
+    id: module
+    attributes:
+      label: 受影响功能
+      options:
+        - 首页：通知转截止清单 / ICS
+        - 课表导入
+        - 作业体检
+        - 知卡闪卡
+        - 教程、导航或页面显示
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么
+      description: 描述现象；如能提供脱敏后的输入、截图或报错信息更好。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期待的结果
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: "1. 打开...\n2. 点击...\n3. 输入..."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 浏览器与设备
+      placeholder: "例如：iPhone 15 / iOS 19 Safari；或 Windows 11 / Edge 最新版"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已移除真实个人信息和敏感资料
+          required: true
+        - label: 我已在最新线上版本重试
+          required: true

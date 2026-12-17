@@ -1,2 +1,5 @@
 node_modules/
 launch-kit/
+_site/
+.DS_Store
+Thumbs.db

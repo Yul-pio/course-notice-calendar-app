@@ -1,7 +1,22 @@
 {
+  "name": "course-notice-calendar-app",
+  "version": "0.1.0",
   "private": true,
+  "description": "Privacy-first, browser-only learning toolkit for Chinese university students.",
+  "homepage": "https://yul-pio.github.io/course-notice-calendar-app/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yul-pio/course-notice-calendar-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yul-pio/course-notice-calendar-app/issues"
+  },
+  "license": "MIT",
   "scripts": {
     "test": "node --test tests/*.test.cjs tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "devDependencies": {
     "@tesseract.js-data/eng": "1.0.0",
